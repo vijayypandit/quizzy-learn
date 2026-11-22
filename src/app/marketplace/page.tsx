@@ -1,0 +1,391 @@
+"use client";
+
+import { useState, useEffect, useMemo, useRef, Suspense } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import {
+  Search,
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  Filter,
+} from "lucide-react";
+import { QuizCard, QuizCardData } from "@/components/quiz/quiz-card";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { useLanguage } from "@/context/language-context";
+
+const SUBJECT_LIST = [
+  "All",
+  "Open now",
+  "Upcoming",
+  "Rewards",
+  "Biology",
+  "Chemistry",
+  "Current Affairs",
+  "Geography",
+  "GK",
+  "History",
+  "Polity",
+  "World Map",
+];
+
+function MarketplaceContent() {
+  const searchParams = useSearchParams();
+  const { t } = useLanguage();
+
+  const [quizzes, setQuizzes] = useState<QuizCardData[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Filters state
+  const [searchTerm, setSearchTerm] = useState(searchParams.get("search") || "");
+  const [selectedSubject, setSelectedSubject] = useState(searchParams.get("subject") || "All");
+  const [selectedLanguage, setSelectedLanguage] = useState<"ALL" | "EN" | "HI" | "BOTH">("ALL");
+  const [sortBy, setSortBy] = useState<"newest" | "oldest">("newest");
+  const [partnerOnly, setPartnerOnly] = useState(searchParams.get("partner") === "true");
+
+  // Fetch quizzes from API
+  useEffect(() => {
+    async function fetchQuizzes() {
+      setLoading(true);
+      try {
+        const queryParams = new URLSearchParams();
+        if (searchTerm.trim()) queryParams.set("search", searchTerm.trim());
+        if (selectedSubject !== "All" && selectedSubject !== "Open now" && selectedSubject !== "Upcoming") {
+          queryParams.set("subject", selectedSubject);
+        }
+        if (selectedLanguage !== "ALL") queryParams.set("language", selectedLanguage);
+        queryParams.set("sort", sortBy);
+        if (partnerOnly) queryParams.set("partner", "true");
+
+        const res = await fetch(`/api/quizzes?${queryParams.toString()}`);
+        if (res.ok) {
+          const data = await res.json();
+          setQuizzes(data.quizzes || []);
+        }
+      } catch (err) {
+        console.error("Failed to fetch quizzes", err);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchQuizzes();
+  }, [searchTerm, selectedSubject, selectedLanguage, sortBy, partnerOnly]);
+
+  // Dynamic counts for Subject Tabs
+  const [allQuizzesCount, setAllQuizzesCount] = useState<QuizCardData[]>([]);
+  useEffect(() => {
+    fetch("/api/quizzes")
+      .then((r) => r.json())
+      .then((d) => setAllQuizzesCount(d.quizzes || []))
+      .catch(() => {});
+  }, []);
+
+  const counts = useMemo(() => {
+    const map: Record<string, number> = {
+      "All": allQuizzesCount.length,
+      "Open now": allQuizzesCount.length,
+      "Upcoming": 0,
+      "Rewards": allQuizzesCount.filter((q) => q.isChallenge).length,
+    };
+
+    allQuizzesCount.forEach((q) => {
+      map[q.subject] = (map[q.subject] || 0) + 1;
+    });
+
+    return map;
+  }, [allQuizzesCount]);
+
+  // Group filtered quizzes by Subject
+  const groupedQuizzes = useMemo(() => {
+    const groups: Record<string, QuizCardData[]> = {};
+
+    quizzes.forEach((quiz) => {
+      const groupKey = quiz.subject;
+      if (!groups[groupKey]) {
+        groups[groupKey] = [];
+      }
+      groups[groupKey].push(quiz);
+    });
+
+    return groups;
+  }, [quizzes]);
+
+  return (
+    <div className="mx-auto max-w-[1120px] px-4 sm:px-6 py-8">
+      {/* Top Banner */}
+      <div className="mb-8 rounded-2xl bg-white dark:bg-[#121214] border border-[#E2E8F0] dark:border-[#27272A] p-6 sm:p-8 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-sm font-medium text-[#475569] dark:text-[#A1A1AA] hover:text-[#2563EB] dark:hover:text-[#FAFAFA] transition-colors"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>{t("Back to Home", "मुख्य पृष्ठ पर वापस")}</span>
+          </Link>
+          <div className="flex items-center gap-2">
+            <Badge variant="open" className="text-xs">
+              {t("Open now", "अभी खुला है")}
+            </Badge>
+          </div>
+        </div>
+
+        <h1 className="text-2xl sm:text-3xl font-bold text-[#0F2A5C] dark:text-[#FAFAFA] mb-2">
+          {t("Find your next challenge", "अपनी अगली चुनौती खोजें")}
+        </h1>
+        <p className="text-sm sm:text-base text-[#475569] dark:text-[#A1A1AA] max-w-3xl leading-relaxed">
+          {t(
+            "Discover public quizzes, explore a subject, and put your knowledge to the test. Join live competitions and earn verified achievements.",
+            "सार्वजनिक प्रश्नोत्तरी खोजें, किसी विषय का अन्वेषण करें और अपने ज्ञान का परीक्षण करें।"
+          )}
+        </p>
+      </div>
+
+      {/* Filter Box: "Find a quiz" */}
+      <Card className="mb-8 p-6 bg-white dark:bg-[#121214] border border-[#E2E8F0] dark:border-[#27272A] shadow-sm">
+        <div className="flex items-center gap-2 mb-4 pb-3 border-b border-[#E2E8F0] dark:border-[#27272A]">
+          <Filter className="h-4 w-4 text-[#2563EB] dark:text-blue-400" />
+          <h2 className="text-base font-bold text-[#0F2A5C] dark:text-[#FAFAFA]">
+            {t("Find a quiz", "प्रश्नोत्तरी खोजें")}
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-5">
+          {/* Search Input */}
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#94A3B8]" />
+            <Input
+              type="text"
+              placeholder={t("Search title, description, or subject", "शीर्षक, विवरण या विषय खोजें")}
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-9 text-xs sm:text-sm bg-white dark:bg-[#18181B] dark:border-[#27272A] dark:text-[#FAFAFA]"
+            />
+          </div>
+
+          {/* Subject Dropdown */}
+          <div>
+            <select
+              value={selectedSubject}
+              onChange={(e) => setSelectedSubject(e.target.value)}
+              className="w-full h-10 px-3 rounded-[10px] border border-[#E2E8F0] dark:border-[#27272A] bg-white dark:bg-[#18181B] text-xs sm:text-sm text-[#0F2A5C] dark:text-[#FAFAFA] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+            >
+              <option value="All">{t("All Subjects", "सभी विषय")}</option>
+              {SUBJECT_LIST.filter((s) => s !== "All").map((subj) => (
+                <option key={subj} value={subj}>
+                  {subj}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Sort Dropdown */}
+          <div>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as "newest" | "oldest")}
+              className="w-full h-10 px-3 rounded-[10px] border border-[#E2E8F0] dark:border-[#27272A] bg-white dark:bg-[#18181B] text-xs sm:text-sm text-[#0F2A5C] dark:text-[#FAFAFA] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+            >
+              <option value="newest">{t("Publish date (newest)", "प्रकाशन तिथि (नवीनतम)")}</option>
+              <option value="oldest">{t("Publish date (oldest)", "प्रकाशन तिथि (सबसे पुराना)")}</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Language Filter Pills & Partner Checkbox */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
+          {/* Language Pills */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-medium text-[#475569] dark:text-[#A1A1AA] mr-1">
+              {t("Language:", "भाषा:")}
+            </span>
+            {[
+              { id: "ALL" as const, label: t("All languages", "सभी भाषाएं") },
+              { id: "EN" as const, label: t("English", "अंग्रेज़ी") },
+              { id: "HI" as const, label: t("Hindi", "हिन्दी") },
+              { id: "BOTH" as const, label: t("English and Hindi", "अंग्रेज़ी और हिन्दी") },
+            ].map((lang) => (
+              <button
+                key={lang.id}
+                onClick={() => setSelectedLanguage(lang.id)}
+                className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                  selectedLanguage === lang.id
+                    ? "bg-[#2563EB] text-white"
+                    : "bg-[#EFF6FF] dark:bg-[#18181B] text-[#2563EB] dark:text-blue-400 hover:bg-[#DBEAFE] dark:hover:bg-[#27272A]"
+                }`}
+              >
+                {lang.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Partner Only Checkbox */}
+          <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-[#0F2A5C] dark:text-[#FAFAFA]">
+            <input
+              type="checkbox"
+              checked={partnerOnly}
+              onChange={(e) => setPartnerOnly(e.target.checked)}
+              className="rounded border-[#E2E8F0] dark:border-[#27272A] text-[#2563EB] focus:ring-[#2563EB] h-4 w-4"
+            />
+            <span>{t("Partner quizzes only", "केवल पार्टनर क्विज़")}</span>
+          </label>
+        </div>
+      </Card>
+
+      {/* Subject Tabs with Counts */}
+      <div className="mb-8 overflow-x-auto pb-2 scrollbar-none">
+        <div className="flex items-center gap-2 min-w-max">
+          {SUBJECT_LIST.map((subj) => {
+            const count = counts[subj] || 0;
+            const isSelected = selectedSubject === subj;
+
+            return (
+              <button
+                key={subj}
+                onClick={() => setSelectedSubject(subj)}
+                className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium transition-all ${
+                  isSelected
+                    ? "bg-[#2563EB] text-white shadow-sm"
+                    : "bg-white dark:bg-[#18181B] text-[#475569] dark:text-[#A1A1AA] border border-[#E2E8F0] dark:border-[#27272A] hover:bg-[#F8FAFC] dark:hover:bg-[#27272A]"
+                }`}
+              >
+                <span>{subj === "All" ? t("All quizzes", "सभी प्रश्नोत्तरी") : subj}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.2 text-[10px] ${
+                    isSelected ? "bg-white/20 text-white" : "bg-[#EFF6FF] dark:bg-[#27272A] text-[#2563EB] dark:text-blue-400"
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Loading State */}
+      {loading && (
+        <div className="py-20 text-center">
+          <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-[#2563EB] border-r-transparent"></div>
+          <p className="mt-3 text-sm text-[#475569]">{t("Loading quizzes...", "प्रश्नोत्तरी लोड हो रही है...")}</p>
+        </div>
+      )}
+
+      {/* Empty State */}
+      {!loading && quizzes.length === 0 && (
+        <div className="rounded-2xl border border-dashed border-[#E2E8F0] bg-white p-12 text-center">
+          <p className="text-base font-semibold text-[#0F2A5C] mb-1">
+            {t("No quizzes found", "कोई प्रश्नोत्तरी नहीं मिली")}
+          </p>
+          <p className="text-sm text-[#475569] mb-4">
+            {t(
+              "Try adjusting your search query, filters, or language selection.",
+              "कृपया अपनी खोज या फ़िल्टर बदलकर पुनः प्रयास करें।"
+            )}
+          </p>
+          <button
+            onClick={() => {
+              setSearchTerm("");
+              setSelectedSubject("All");
+              setSelectedLanguage("ALL");
+              setPartnerOnly(false);
+            }}
+            className="text-xs font-medium text-[#2563EB] hover:underline"
+          >
+            {t("Reset all filters", "सभी फ़िल्टर रीसेट करें")}
+          </button>
+        </div>
+      )}
+
+      {/* Grouped Quizzes by Subject */}
+      {!loading && quizzes.length > 0 && (
+        <div className="space-y-12">
+          {Object.entries(groupedQuizzes).map(([subjectName, subjectQuizzes]) => (
+            <SubjectGroupSection
+              key={subjectName}
+              subject={subjectName}
+              quizzes={subjectQuizzes}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface SubjectGroupProps {
+  subject: string;
+  quizzes: QuizCardData[];
+}
+
+function SubjectGroupSection({ subject, quizzes }: SubjectGroupProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const scroll = (direction: "left" | "right") => {
+    if (containerRef.current) {
+      const scrollAmount = 360;
+      containerRef.current.scrollBy({
+        left: direction === "left" ? -scrollAmount : scrollAmount,
+        behavior: "smooth",
+      });
+    }
+  };
+
+  return (
+    <section className="space-y-4">
+      {/* Subject Header with Navigation Arrows */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <h2 className="text-xl font-bold text-[#0F2A5C] dark:text-[#FAFAFA]">{subject}</h2>
+          <span className="rounded-full bg-[#EFF6FF] dark:bg-[#18181B] text-[#2563EB] dark:text-blue-400 border border-transparent dark:border-[#27272A] px-2.5 py-0.5 text-xs font-semibold">
+            {quizzes.length}
+          </span>
+        </div>
+
+        {/* < > Carousel Controls */}
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => scroll("left")}
+            aria-label="Scroll left"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E2E8F0] dark:border-[#27272A] bg-white dark:bg-[#18181B] text-[#475569] dark:text-[#A1A1AA] hover:bg-[#F8FAFC] dark:hover:bg-[#27272A] hover:text-[#0F2A5C] dark:hover:text-white transition-colors"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <button
+            onClick={() => scroll("right")}
+            aria-label="Scroll right"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E2E8F0] dark:border-[#27272A] bg-white dark:bg-[#18181B] text-[#475569] dark:text-[#A1A1AA] hover:bg-[#F8FAFC] dark:hover:bg-[#27272A] hover:text-[#0F2A5C] dark:hover:text-white transition-colors"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Grid: 3 cols on desktop, 1 col on mobile, scrollable on overflow */}
+      <div
+        ref={containerRef}
+        className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+      >
+        {quizzes.map((quiz) => (
+          <QuizCard key={quiz.id} quiz={quiz} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export default function MarketplacePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-[1120px] px-4 sm:px-6 py-20 text-center text-[#475569]">
+          Loading marketplace...
+        </div>
+      }
+    >
+      <MarketplaceContent />
+    </Suspense>
+  );
+}

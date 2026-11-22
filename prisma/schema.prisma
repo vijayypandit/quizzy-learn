@@ -1,0 +1,156 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  LEARNER
+  CREATOR
+  ORG_ADMIN
+  SUPER_ADMIN
+}
+
+enum OrgStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum QuizLanguage {
+  EN
+  HI
+  BOTH
+}
+
+enum QuizStatus {
+  DRAFT
+  PUBLISHED
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  role      UserRole @default(LEARNER)
+  language  String   @default("en")
+  avatarUrl String?
+  createdAt DateTime @default(now())
+
+  organizations Organization[]
+  quizzes       Quiz[]
+  attempts      Attempt[]
+  certificates  Certificate[]
+  feedbacks     Feedback[]
+
+  @@map("users")
+}
+
+model Organization {
+  id          String    @id @default(uuid())
+  name        String
+  slug        String    @unique
+  logo        String?
+  description String?
+  status      OrgStatus @default(PENDING)
+  createdById String
+  createdBy   User      @relation(fields: [createdById], references: [id])
+  createdAt   DateTime  @default(now())
+
+  quizzes Quiz[]
+
+  @@map("organizations")
+}
+
+model Quiz {
+  id             String       @id @default(uuid())
+  titleEn        String
+  titleHi        String?
+  descriptionEn  String
+  descriptionHi  String?
+  subject        String
+  language       QuizLanguage @default(EN)
+  durationMinutes Int
+  passingPercent  Int          @default(50)
+  startAt        DateTime?
+  endAt          DateTime?
+  isChallenge    Boolean      @default(false)
+  isPartner      Boolean      @default(false)
+  status         QuizStatus   @default(DRAFT)
+  creatorId      String
+  creator        User         @relation(fields: [creatorId], references: [id])
+  orgId          String?
+  organization   Organization? @relation(fields: [orgId], references: [id])
+  createdAt      DateTime     @default(now())
+
+  questions    Question[]
+  attempts     Attempt[]
+  certificates Certificate[]
+  feedbacks    Feedback[]
+
+  @@map("quizzes")
+}
+
+model Question {
+  id           String @id @default(uuid())
+  quizId       String
+  quiz         Quiz   @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  textEn       String
+  textHi       String?
+  options      Json   // Array of { text: string, textHi?: string }
+  correctIndex Int
+  marks        Int    @default(1)
+  explanation  String?
+
+  @@map("questions")
+}
+
+model Attempt {
+  id         String    @id @default(uuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id])
+  quizId     String
+  quiz       Quiz      @relation(fields: [quizId], references: [id])
+  score      Int
+  total      Int
+  percentage Float
+  passed     Boolean
+  answers    Json      // Array of { questionId: string, selectedIndex: number, isCorrect: boolean }
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+
+  certificate Certificate?
+
+  @@map("attempts")
+}
+
+model Certificate {
+  id              String   @id @default(uuid())
+  attemptId       String   @unique
+  attempt         Attempt  @relation(fields: [attemptId], references: [id])
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+  quizId          String
+  quiz            Quiz     @relation(fields: [quizId], references: [id])
+  certificateCode String   @unique
+  qrUrl           String?
+  issuedAt        DateTime @default(now())
+
+  @@map("certificates")
+}
+
+model Feedback {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  quizId    String
+  quiz      Quiz     @relation(fields: [quizId], references: [id])
+  rating    Int      // 1-5
+  comment   String
+  createdAt DateTime @default(now())
+
+  @@map("feedbacks")
+}
