@@ -126,8 +126,8 @@ async function runRegression() {
   try {
     const res = await fetch(`http://localhost:${port}/`);
     const html = await res.text();
-    const hasHeader = html.includes("<header") && html.includes("Quizzy");
-    const hasFooter = html.includes("<footer") && html.includes("Quizzy");
+    const hasHeader = html.includes("<header") && (html.includes("Quiz Mania") || html.includes("Quizzy"));
+    const hasFooter = html.includes("<footer") && (html.includes("Quiz Mania") || html.includes("Quizzy"));
     const layoutContent = fs.readFileSync(path.join(process.cwd(), "src", "app", "layout.tsx"), "utf-8");
     const hasFontInLayout = layoutContent.includes("Plus_Jakarta_Sans") && layoutContent.includes("font-sans");
     results.TC1_2 = res.status === 200 && hasHeader && hasFooter && hasFontInLayout;

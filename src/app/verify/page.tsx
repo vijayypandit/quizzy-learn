@@ -49,15 +49,15 @@ export default function VerifyPortalPage() {
       <div className="text-center space-y-4 mb-10">
         <div className="inline-flex items-center gap-2 rounded-full bg-[#EFF6FF] border border-[#DBEAFE] px-4 py-1.5 text-xs font-semibold text-[#2563EB]">
           <ShieldCheck className="h-4 w-4" />
-          <span>{t("Quizzy Official Credential Registry", "Quizzy आधिकारिक क्रेडेंशियल रजिस्ट्री")}</span>
+          <span>{t("Quiz Mania Official Credential Registry", "Quiz Mania आधिकारिक क्रेडेंशियल रजिस्ट्री")}</span>
         </div>
         <h1 className="text-3xl sm:text-4xl font-bold text-[#0F2A5C] tracking-tight">
           {t("Verify a Certificate of Completion", "पूर्णता प्रमाणपत्र सत्यापित करें")}
         </h1>
         <p className="text-sm sm:text-base text-[#475569] max-w-[560px] mx-auto leading-relaxed">
           {t(
-            "Every Quizzy certificate comes with a unique, tamper-proof identification code. Enter the certificate code below to authenticate its validity.",
-            "प्रत्येक Quizzy प्रमाणपत्र में एक अद्वितीय, छेड़छाड़-प्रूफ पहचान कोड होता है। इसकी प्रामाणिकता सत्यापित करने के लिए नीचे कोड दर्ज करें।"
+            "Every Quiz Mania certificate comes with a unique, tamper-proof identification code. Enter the certificate code below to authenticate its validity.",
+            "प्रत्येक Quiz Mania प्रमाणपत्र में एक अद्वितीय, छेड़छाड़-प्रूफ पहचान कोड होता है। इसकी प्रामाणिकता सत्यापित करने के लिए नीचे कोड दर्ज करें।"
           )}
         </p>
       </div>

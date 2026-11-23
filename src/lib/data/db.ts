@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+import { prisma, isDbAvailable, markDbStatus } from "@/lib/prisma";
 import {
   SEED_QUIZZES,
   SEED_ORGANIZATION,
@@ -95,7 +95,7 @@ export interface OrganizationRecord {
 }
 
 // In-memory persistent store for development & mock fallback
-const globalStore = globalThis as unknown as {
+export const globalStore = globalThis as unknown as {
   quizzesStore?: Map<string, QuizWithQuestions>;
   feedbacksStore?: SeedFeedback[];
   attemptsStore?: Map<string, AttemptRecord>;
@@ -123,7 +123,7 @@ if (!globalStore.organizationsStore) {
 
 if (!globalStore.usersStore) {
   globalStore.usersStore = [
-    { id: "user-super-1", name: "System Admin", email: "admin@quizzylearn.com", role: "SUPER_ADMIN", createdAt: "2026-11-01T00:00:00.000Z" },
+    { id: "user-super-1", name: "System Admin", email: "admin@quizmania.com", role: "SUPER_ADMIN", createdAt: "2026-11-01T00:00:00.000Z" },
     { id: "user-creator-1", name: "Vijay Classes Faculty", email: "faculty@vijayclasses.com", role: "ORG_ADMIN", createdAt: "2026-11-10T00:00:00.000Z" },
     { id: "user-learner-1", name: "Rahul Sharma", email: "rahul@example.com", role: "LEARNER", createdAt: "2026-11-15T00:00:00.000Z" },
     { id: "user-learner-2", name: "Priya Patel", email: "priya@example.com", role: "LEARNER", createdAt: "2026-11-16T00:00:00.000Z" },
@@ -177,81 +177,85 @@ if (!globalStore.quizzesStore) {
 }
 
 export async function getQuizzes(params: QuizFilterParams = {}): Promise<QuizWithQuestions[]> {
-  try {
-    const dbQuizzes = await prisma.quiz.findMany({
-      where: {
-        ...(params.includeDrafts ? {} : { status: "PUBLISHED" }),
-        ...(params.subject && params.subject !== "All" && params.subject !== "Open now" && params.subject !== "Rewards"
-          ? { subject: params.subject }
-          : {}),
-        ...(params.isChallenge ? { isChallenge: true } : {}),
-        ...(params.partnerOnly ? { isPartner: true } : {}),
-        ...(params.creatorId ? { creatorId: params.creatorId } : {}),
-      },
-      include: {
-        organization: true,
-        questions: true,
-      },
-      orderBy: {
-        createdAt: params.sort === "oldest" ? "asc" : "desc",
-      },
-    });
+  if (isDbAvailable()) {
+    try {
+      const dbQuizzes = await prisma.quiz.findMany({
+        where: {
+          ...(params.includeDrafts ? {} : { status: "PUBLISHED" }),
+          ...(params.subject && params.subject !== "All" && params.subject !== "Open now" && params.subject !== "Rewards"
+            ? { subject: params.subject }
+            : {}),
+          ...(params.isChallenge ? { isChallenge: true } : {}),
+          ...(params.partnerOnly ? { isPartner: true } : {}),
+          ...(params.creatorId ? { creatorId: params.creatorId } : {}),
+        },
+        include: {
+          organization: true,
+          questions: true,
+        },
+        orderBy: {
+          createdAt: params.sort === "oldest" ? "asc" : "desc",
+        },
+      });
 
-    if (dbQuizzes && dbQuizzes.length > 0) {
-      let filtered = dbQuizzes.map((q) => ({
-        id: q.id,
-        titleEn: q.titleEn,
-        titleHi: q.titleHi || "",
-        descriptionEn: q.descriptionEn,
-        descriptionHi: q.descriptionHi || "",
-        subject: q.subject,
-        language: q.language as "EN" | "HI" | "BOTH",
-        durationMinutes: q.durationMinutes,
-        totalQuestions: q.questions?.length || 20,
-        passingPercent: q.passingPercent,
-        startAt: q.startAt ? q.startAt.toISOString() : null,
-        endAt: q.endAt ? q.endAt.toISOString() : null,
-        isChallenge: q.isChallenge,
-        isPartner: q.isPartner,
-        status: q.status as "PUBLISHED" | "DRAFT",
-        creatorId: q.creatorId,
-        orgId: q.orgId,
-        createdAt: q.createdAt.toISOString(),
-        questions: (q.questions || []).map((quest) => ({
-          id: quest.id,
-          textEn: quest.textEn,
-          textHi: quest.textHi || "",
-          options: (quest.options as unknown as QuestionFormValues["options"]) || [],
-          correctIndex: quest.correctIndex,
-          marks: quest.marks,
-          explanation: quest.explanation || "",
-        })),
-      }));
+      if (dbQuizzes && dbQuizzes.length > 0) {
+        let filtered = dbQuizzes.map((q) => ({
+          id: q.id,
+          titleEn: q.titleEn,
+          titleHi: q.titleHi || "",
+          descriptionEn: q.descriptionEn,
+          descriptionHi: q.descriptionHi || "",
+          subject: q.subject,
+          language: q.language as "EN" | "HI" | "BOTH",
+          durationMinutes: q.durationMinutes,
+          totalQuestions: q.questions?.length || 20,
+          passingPercent: q.passingPercent,
+          startAt: q.startAt ? q.startAt.toISOString() : null,
+          endAt: q.endAt ? q.endAt.toISOString() : null,
+          isChallenge: q.isChallenge,
+          isPartner: q.isPartner,
+          status: q.status as "PUBLISHED" | "DRAFT",
+          creatorId: q.creatorId,
+          orgId: q.orgId,
+          createdAt: q.createdAt.toISOString(),
+          questions: (q.questions || []).map((quest) => ({
+            id: quest.id,
+            textEn: quest.textEn,
+            textHi: quest.textHi || "",
+            options: (quest.options as unknown as QuestionFormValues["options"]) || [],
+            correctIndex: quest.correctIndex,
+            marks: quest.marks,
+            explanation: quest.explanation || "",
+          })),
+        }));
 
-      if (params.search) {
-        const query = params.search.toLowerCase();
-        filtered = filtered.filter(
-          (q) =>
-            q.titleEn.toLowerCase().includes(query) ||
-            q.titleHi.toLowerCase().includes(query) ||
-            q.descriptionEn.toLowerCase().includes(query) ||
-            q.descriptionHi.toLowerCase().includes(query) ||
-            q.subject.toLowerCase().includes(query)
-        );
+        if (params.search) {
+          const query = params.search.toLowerCase();
+          filtered = filtered.filter(
+            (q) =>
+              q.titleEn.toLowerCase().includes(query) ||
+              q.titleHi.toLowerCase().includes(query) ||
+              q.descriptionEn.toLowerCase().includes(query) ||
+              q.descriptionHi.toLowerCase().includes(query) ||
+              q.subject.toLowerCase().includes(query)
+          );
+        }
+
+        if (params.language && params.language !== "ALL") {
+          filtered = filtered.filter((q) => {
+            if (params.language === "HI") return q.language === "HI" || q.language === "BOTH";
+            if (params.language === "EN") return q.language === "EN" || q.language === "BOTH";
+            if (params.language === "BOTH") return q.language === "BOTH";
+            return true;
+          });
+        }
+
+        return filtered;
       }
-
-      if (params.language && params.language !== "ALL") {
-        filtered = filtered.filter((q) => {
-          if (params.language === "HI") return q.language === "HI" || q.language === "BOTH";
-          if (params.language === "EN") return q.language === "EN" || q.language === "BOTH";
-          if (params.language === "BOTH") return q.language === "BOTH";
-          return true;
-        });
-      }
-
-      return filtered;
+    } catch {
+      markDbStatus(false);
     }
-  } catch {}
+  }
 
   let quizzes = Array.from(globalStore.quizzesStore!.values());
 
@@ -308,47 +312,51 @@ export async function getQuizzes(params: QuizFilterParams = {}): Promise<QuizWit
 }
 
 export async function getQuizById(id: string): Promise<QuizWithQuestions | null> {
-  try {
-    const dbQuiz = await prisma.quiz.findUnique({
-      where: { id },
-      include: {
-        organization: true,
-        questions: true,
-      },
-    });
+  if (isDbAvailable()) {
+    try {
+      const dbQuiz = await prisma.quiz.findUnique({
+        where: { id },
+        include: {
+          organization: true,
+          questions: true,
+        },
+      });
 
-    if (dbQuiz) {
-      return {
-        id: dbQuiz.id,
-        titleEn: dbQuiz.titleEn,
-        titleHi: dbQuiz.titleHi || "",
-        descriptionEn: dbQuiz.descriptionEn,
-        descriptionHi: dbQuiz.descriptionHi || "",
-        subject: dbQuiz.subject,
-        language: dbQuiz.language as "EN" | "HI" | "BOTH",
-        durationMinutes: dbQuiz.durationMinutes,
-        totalQuestions: dbQuiz.questions.length,
-        passingPercent: dbQuiz.passingPercent,
-        startAt: dbQuiz.startAt ? dbQuiz.startAt.toISOString() : null,
-        endAt: dbQuiz.endAt ? dbQuiz.endAt.toISOString() : null,
-        isChallenge: dbQuiz.isChallenge,
-        isPartner: dbQuiz.isPartner,
-        status: dbQuiz.status as "PUBLISHED" | "DRAFT",
-        creatorId: dbQuiz.creatorId,
-        orgId: dbQuiz.orgId,
-        createdAt: dbQuiz.createdAt.toISOString(),
-        questions: dbQuiz.questions.map((quest) => ({
-          id: quest.id,
-          textEn: quest.textEn,
-          textHi: quest.textHi || "",
-          options: (quest.options as unknown as QuestionFormValues["options"]) || [],
-          correctIndex: quest.correctIndex,
-          marks: quest.marks,
-          explanation: quest.explanation || "",
-        })),
-      };
+      if (dbQuiz) {
+        return {
+          id: dbQuiz.id,
+          titleEn: dbQuiz.titleEn,
+          titleHi: dbQuiz.titleHi || "",
+          descriptionEn: dbQuiz.descriptionEn,
+          descriptionHi: dbQuiz.descriptionHi || "",
+          subject: dbQuiz.subject,
+          language: dbQuiz.language as "EN" | "HI" | "BOTH",
+          durationMinutes: dbQuiz.durationMinutes,
+          totalQuestions: dbQuiz.questions.length,
+          passingPercent: dbQuiz.passingPercent,
+          startAt: dbQuiz.startAt ? dbQuiz.startAt.toISOString() : null,
+          endAt: dbQuiz.endAt ? dbQuiz.endAt.toISOString() : null,
+          isChallenge: dbQuiz.isChallenge,
+          isPartner: dbQuiz.isPartner,
+          status: dbQuiz.status as "PUBLISHED" | "DRAFT",
+          creatorId: dbQuiz.creatorId,
+          orgId: dbQuiz.orgId,
+          createdAt: dbQuiz.createdAt.toISOString(),
+          questions: dbQuiz.questions.map((quest) => ({
+            id: quest.id,
+            textEn: quest.textEn,
+            textHi: quest.textHi || "",
+            options: (quest.options as unknown as QuestionFormValues["options"]) || [],
+            correctIndex: quest.correctIndex,
+            marks: quest.marks,
+            explanation: quest.explanation || "",
+          })),
+        };
+      }
+    } catch {
+      markDbStatus(false);
     }
-  } catch {}
+  }
 
   return globalStore.quizzesStore!.get(id) || null;
 }
@@ -387,39 +395,43 @@ export async function createQuiz(
     questions: formattedQuestions,
   };
 
-  try {
-    await prisma.quiz.create({
-      data: {
-        id: newQuiz.id,
-        titleEn: newQuiz.titleEn,
-        titleHi: newQuiz.titleHi,
-        descriptionEn: newQuiz.descriptionEn,
-        descriptionHi: newQuiz.descriptionHi,
-        subject: newQuiz.subject,
-        language: newQuiz.language,
-        durationMinutes: newQuiz.durationMinutes,
-        passingPercent: newQuiz.passingPercent,
-        startAt: newQuiz.startAt ? new Date(newQuiz.startAt) : null,
-        endAt: newQuiz.endAt ? new Date(newQuiz.endAt) : null,
-        isChallenge: newQuiz.isChallenge,
-        isPartner: newQuiz.isPartner,
-        status: newQuiz.status,
-        creatorId,
-        orgId: newQuiz.orgId,
-        questions: {
-          create: formattedQuestions.map((q) => ({
-            id: q.id,
-            textEn: q.textEn,
-            textHi: q.textHi,
-            options: q.options as unknown as object,
-            correctIndex: q.correctIndex,
-            marks: q.marks,
-            explanation: q.explanation,
-          })),
+  if (isDbAvailable()) {
+    try {
+      await prisma.quiz.create({
+        data: {
+          id: newQuiz.id,
+          titleEn: newQuiz.titleEn,
+          titleHi: newQuiz.titleHi,
+          descriptionEn: newQuiz.descriptionEn,
+          descriptionHi: newQuiz.descriptionHi,
+          subject: newQuiz.subject,
+          language: newQuiz.language,
+          durationMinutes: newQuiz.durationMinutes,
+          passingPercent: newQuiz.passingPercent,
+          startAt: newQuiz.startAt ? new Date(newQuiz.startAt) : null,
+          endAt: newQuiz.endAt ? new Date(newQuiz.endAt) : null,
+          isChallenge: newQuiz.isChallenge,
+          isPartner: newQuiz.isPartner,
+          status: newQuiz.status,
+          creatorId,
+          orgId: newQuiz.orgId,
+          questions: {
+            create: formattedQuestions.map((q) => ({
+              id: q.id,
+              textEn: q.textEn,
+              textHi: q.textHi,
+              options: q.options as unknown as object,
+              correctIndex: q.correctIndex,
+              marks: q.marks,
+              explanation: q.explanation,
+            })),
+          },
         },
-      },
-    });
-  } catch {}
+      });
+    } catch {
+      markDbStatus(false);
+    }
+  }
 
   globalStore.quizzesStore!.set(quizId, newQuiz);
   return newQuiz;
@@ -444,24 +456,28 @@ export async function updateQuiz(
     questions: updatedQuestions,
   };
 
-  try {
-    await prisma.quiz.update({
-      where: { id },
-      data: {
-        ...(data.titleEn ? { titleEn: data.titleEn } : {}),
-        ...(data.titleHi !== undefined ? { titleHi: data.titleHi } : {}),
-        ...(data.descriptionEn ? { descriptionEn: data.descriptionEn } : {}),
-        ...(data.descriptionHi !== undefined ? { descriptionHi: data.descriptionHi } : {}),
-        ...(data.subject ? { subject: data.subject } : {}),
-        ...(data.language ? { language: data.language } : {}),
-        ...(data.durationMinutes ? { durationMinutes: data.durationMinutes } : {}),
-        ...(data.passingPercent ? { passingPercent: data.passingPercent } : {}),
-        ...(data.status ? { status: data.status } : {}),
-        ...(data.isChallenge !== undefined ? { isChallenge: data.isChallenge } : {}),
-        ...(data.isPartner !== undefined ? { isPartner: data.isPartner } : {}),
-      },
-    });
-  } catch {}
+  if (isDbAvailable()) {
+    try {
+      await prisma.quiz.update({
+        where: { id },
+        data: {
+          ...(data.titleEn ? { titleEn: data.titleEn } : {}),
+          ...(data.titleHi !== undefined ? { titleHi: data.titleHi } : {}),
+          ...(data.descriptionEn ? { descriptionEn: data.descriptionEn } : {}),
+          ...(data.descriptionHi !== undefined ? { descriptionHi: data.descriptionHi } : {}),
+          ...(data.subject ? { subject: data.subject } : {}),
+          ...(data.language ? { language: data.language } : {}),
+          ...(data.durationMinutes ? { durationMinutes: data.durationMinutes } : {}),
+          ...(data.passingPercent ? { passingPercent: data.passingPercent } : {}),
+          ...(data.status ? { status: data.status } : {}),
+          ...(data.isChallenge !== undefined ? { isChallenge: data.isChallenge } : {}),
+          ...(data.isPartner !== undefined ? { isPartner: data.isPartner } : {}),
+        },
+      });
+    } catch {
+      markDbStatus(false);
+    }
+  }
 
   globalStore.quizzesStore!.set(id, updated);
   return updated;
@@ -478,11 +494,15 @@ export async function deleteQuestion(quizId: string, questionId: string): Promis
     questions: newQuestions,
   };
 
-  try {
-    await prisma.question.delete({
-      where: { id: questionId },
-    });
-  } catch {}
+  if (isDbAvailable()) {
+    try {
+      await prisma.question.delete({
+        where: { id: questionId },
+      });
+    } catch {
+      markDbStatus(false);
+    }
+  }
 
   globalStore.quizzesStore!.set(quizId, updated);
   return updated;
@@ -577,66 +597,74 @@ export async function createAttempt(input: {
     finishedAt: now,
   };
 
-  try {
-    await prisma.attempt.create({
-      data: {
-        id: attemptId,
-        userId,
-        quizId: quiz.id,
-        score: correctCount,
-        total,
-        percentage,
-        passed,
-        answers: detailedAnswers as unknown as object,
-        startedAt: new Date(startedAt),
-        finishedAt: new Date(now),
-      },
-    });
-  } catch {}
+  if (isDbAvailable()) {
+    try {
+      await prisma.attempt.create({
+        data: {
+          id: attemptId,
+          userId,
+          quizId: quiz.id,
+          score: correctCount,
+          total,
+          percentage,
+          passed,
+          answers: detailedAnswers as unknown as object,
+          startedAt: new Date(startedAt),
+          finishedAt: new Date(now),
+        },
+      });
+    } catch {
+      markDbStatus(false);
+    }
+  }
 
   globalStore.attemptsStore!.set(attemptId, attemptRecord);
   return attemptRecord;
 }
 
 export async function getAttemptById(attemptId: string): Promise<AttemptRecord | null> {
-  try {
-    const dbAttempt = await prisma.attempt.findUnique({
-      where: { id: attemptId },
-      include: {
-        quiz: true,
-      },
-    });
+  if (isDbAvailable()) {
+    try {
+      const dbAttempt = await prisma.attempt.findUnique({
+        where: { id: attemptId },
+        include: {
+          quiz: true,
+        },
+      });
 
-    if (dbAttempt) {
-      const answers = (dbAttempt.answers as unknown as AttemptAnswerDetail[]) || [];
-      const correctCount = answers.filter((a) => a.isCorrect).length;
-      const wrongCount = answers.filter((a) => !a.isCorrect && a.selectedIndex !== null).length;
-      const skippedCount = answers.filter((a) => a.selectedIndex === null).length;
+      if (dbAttempt) {
+        const answers = (dbAttempt.answers as unknown as AttemptAnswerDetail[]) || [];
+        const correctCount = answers.filter((a) => a.isCorrect).length;
+        const wrongCount = answers.filter((a) => !a.isCorrect && a.selectedIndex !== null).length;
+        const skippedCount = answers.filter((a) => a.selectedIndex === null).length;
 
-      return {
-        id: dbAttempt.id,
-        userId: dbAttempt.userId,
-        quizId: dbAttempt.quizId,
-        quizTitleEn: dbAttempt.quiz.titleEn,
-        quizTitleHi: dbAttempt.quiz.titleHi || "",
-        subject: dbAttempt.quiz.subject,
-        passingPercent: dbAttempt.quiz.passingPercent,
-        score: dbAttempt.score,
-        total: dbAttempt.total,
-        percentage: dbAttempt.percentage,
-        passed: dbAttempt.passed,
-        correctCount,
-        wrongCount,
-        skippedCount,
-        timeSpentSeconds: Math.round(
-          ((dbAttempt.finishedAt ? dbAttempt.finishedAt.getTime() : Date.now()) - dbAttempt.startedAt.getTime()) / 1000
-        ),
-        answers,
-        startedAt: dbAttempt.startedAt.toISOString(),
-        finishedAt: dbAttempt.finishedAt ? dbAttempt.finishedAt.toISOString() : new Date().toISOString(),
-      };
+        return {
+          id: dbAttempt.id,
+          userId: dbAttempt.userId,
+          quizId: dbAttempt.quizId,
+          quizTitleEn: dbAttempt.quiz.titleEn,
+          quizTitleHi: dbAttempt.quiz.titleHi || "",
+          subject: dbAttempt.quiz.subject,
+          passingPercent: dbAttempt.quiz.passingPercent,
+          score: dbAttempt.score,
+          total: dbAttempt.total,
+          percentage: dbAttempt.percentage,
+          passed: dbAttempt.passed,
+          correctCount,
+          wrongCount,
+          skippedCount,
+          timeSpentSeconds: Math.round(
+            ((dbAttempt.finishedAt ? dbAttempt.finishedAt.getTime() : Date.now()) - dbAttempt.startedAt.getTime()) / 1000
+          ),
+          answers,
+          startedAt: dbAttempt.startedAt.toISOString(),
+          finishedAt: dbAttempt.finishedAt ? dbAttempt.finishedAt.toISOString() : new Date().toISOString(),
+        };
+      }
+    } catch {
+      markDbStatus(false);
     }
-  } catch {}
+  }
 
   return globalStore.attemptsStore!.get(attemptId) || null;
 }
@@ -682,29 +710,35 @@ export async function getDashboardStats(userId = "creator-admin-001") {
 }
 
 export async function getFeaturedOrganizations(): Promise<SeedOrganization[]> {
-  try {
-    const orgs = await prisma.organization.findMany({
-      where: { status: "APPROVED" },
-    });
-    if (orgs && orgs.length > 0) {
-      return orgs.map((o) => ({
-        id: o.id,
-        name: o.name,
-        slug: o.slug,
-        logo: o.logo,
-        description: o.description || "",
-        status: o.status as "APPROVED",
-        createdById: o.createdById,
-      }));
+  if (isDbAvailable()) {
+    try {
+      const orgs = await prisma.organization.findMany({
+        where: { status: "APPROVED" },
+      });
+      if (orgs && orgs.length > 0) {
+        return orgs.map((o) => ({
+          id: o.id,
+          name: o.name,
+          slug: o.slug,
+          logo: o.logo,
+          description: o.description || "",
+          status: o.status as "APPROVED",
+          createdById: o.createdById,
+        }));
+      }
+    } catch {
+      markDbStatus(false);
     }
-  } catch {}
+  }
 
+  const orgs = Array.from(globalStore.organizationsStore!.values());
+  if (orgs.length > 0) return orgs;
   return [SEED_ORGANIZATION];
 }
 
 export async function createCertificate(
   attemptId: string,
-  recipientName = "Quizzy Learner",
+  recipientName = "Quiz Mania Learner",
   baseUrl = "https://quizzylearn.com"
 ): Promise<CertificateRecord> {
   const attempt = await getAttemptById(attemptId);
@@ -747,55 +781,63 @@ export async function createCertificate(
     issuedAt: now,
   };
 
-  try {
-    await prisma.certificate.create({
-      data: {
-        id: certificateId,
-        attemptId: attempt.id,
-        userId: attempt.userId,
-        quizId: attempt.quizId,
-        certificateCode,
-        qrUrl,
-        issuedAt: new Date(now),
-      },
-    });
-  } catch {}
+  if (isDbAvailable()) {
+    try {
+      await prisma.certificate.create({
+        data: {
+          id: certificateId,
+          attemptId: attempt.id,
+          userId: attempt.userId,
+          quizId: attempt.quizId,
+          certificateCode,
+          qrUrl,
+          issuedAt: new Date(now),
+        },
+      });
+    } catch {
+      markDbStatus(false);
+    }
+  }
 
   globalStore.certificatesStore!.set(certificateId, certRecord);
   return certRecord;
 }
 
 export async function getCertificateById(idOrCode: string): Promise<CertificateRecord | null> {
-  try {
-    const dbCert = await prisma.certificate.findFirst({
-      where: {
-        OR: [{ id: idOrCode }, { certificateCode: idOrCode }],
-      },
-      include: {
-        attempt: true,
-        quiz: true,
-        user: true,
-      },
-    });
+  if (isDbAvailable()) {
+    try {
+      const dbCert = await prisma.certificate.findFirst({
+        where: {
+          OR: [{ id: idOrCode }, { certificateCode: idOrCode }],
+        },
+        include: {
+          attempt: true,
+          quiz: true,
+          user: true,
+        },
+      });
 
-    if (dbCert) {
-      return {
-        id: dbCert.id,
-        attemptId: dbCert.attemptId,
-        userId: dbCert.userId,
-        recipientName: dbCert.user?.name || "Quizzy Learner",
-        quizId: dbCert.quizId,
-        quizTitle: dbCert.quiz.titleEn,
-        organizationName: "Vijay Classes",
-        score: dbCert.attempt.score,
-        total: dbCert.attempt.total,
-        percentage: dbCert.attempt.percentage,
-        certificateCode: dbCert.certificateCode,
-        qrUrl: dbCert.qrUrl || `/verify/${dbCert.certificateCode}`,
-        issuedAt: dbCert.issuedAt.toISOString(),
-      };
+      if (dbCert) {
+        return {
+          id: dbCert.id,
+          attemptId: dbCert.attemptId,
+          userId: dbCert.userId,
+          recipientName: dbCert.user?.name || "Quiz Mania Learner",
+          quizId: dbCert.quizId,
+          quizTitle: dbCert.quiz.titleEn,
+          organizationName: "Vijay Classes",
+          score: dbCert.attempt.score,
+          total: dbCert.attempt.total,
+          percentage: dbCert.attempt.percentage,
+          certificateCode: dbCert.certificateCode,
+          qrUrl: dbCert.qrUrl || `/verify/${dbCert.certificateCode}`,
+          issuedAt: dbCert.issuedAt.toISOString(),
+        };
+      }
+    } catch {
+      markDbStatus(false);
     }
-  } catch {}
+  }
 
   // Search in memory
   if (globalStore.certificatesStore!.has(idOrCode)) {
@@ -817,7 +859,7 @@ export async function verifyCertificate(code: string): Promise<{
   if (cert) {
     return { valid: true, certificate: cert };
   }
-  return { valid: false, message: "Invalid certificate code. No record exists on Quizzy." };
+  return { valid: false, message: "Invalid certificate code. No record exists on Quiz Mania." };
 }
 
 export async function registerOrganization(data: {
@@ -843,19 +885,23 @@ export async function registerOrganization(data: {
     members: [{ id: `mem-${Date.now()}`, email: data.email, role: "ADMIN", joinedAt: new Date().toISOString() }],
   };
 
-  try {
-    await prisma.organization.create({
-      data: {
-        id: orgRecord.id,
-        name: orgRecord.name,
-        slug: orgRecord.slug,
-        description: orgRecord.description,
-        logo: orgRecord.logo,
-        status: "PENDING",
-        createdById: orgRecord.createdById,
-      },
-    });
-  } catch {}
+  if (isDbAvailable()) {
+    try {
+      await prisma.organization.create({
+        data: {
+          id: orgRecord.id,
+          name: orgRecord.name,
+          slug: orgRecord.slug,
+          description: orgRecord.description,
+          logo: orgRecord.logo,
+          status: "PENDING",
+          createdById: orgRecord.createdById,
+        },
+      });
+    } catch {
+      markDbStatus(false);
+    }
+  }
 
   globalStore.organizationsStore!.set(id, orgRecord);
   return orgRecord;
@@ -869,12 +915,16 @@ export async function updateOrganizationStatus(
   if (!org) return null;
 
   org.status = status;
-  try {
-    await prisma.organization.update({
-      where: { id },
-      data: { status },
-    });
-  } catch {}
+  if (isDbAvailable()) {
+    try {
+      await prisma.organization.update({
+        where: { id },
+        data: { status },
+      });
+    } catch {
+      markDbStatus(false);
+    }
+  }
 
   return org;
 }

@@ -13,15 +13,15 @@ export function Footer() {
         <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
           {/* Brand */}
           <div className="space-y-3">
-            <Link href="/" className="inline-flex items-center" aria-label="Quizzy Learn Home">
+            <Link href="/" className="inline-flex items-center" aria-label="Quiz Mania Home">
               <Image
                 src="/logo.png"
-                alt="Quizzy Learn"
+                alt="Quiz Mania"
                 width={135}
                 height={30}
                 className="h-7 sm:h-8 w-auto object-contain"
               />
-              <span className="sr-only">Quizzy Learn</span>
+              <span className="sr-only">Quiz Mania (Quizzy)</span>
             </Link>
             <p className="text-sm text-[#475569] dark:text-[#A1A1AA] leading-relaxed">
               {t(
@@ -115,7 +115,7 @@ export function Footer() {
 
         <div className="mt-8 border-t border-[#E2E8F0] dark:border-[#27272A] pt-6 text-center">
           <p className="text-sm text-[#475569] dark:text-[#A1A1AA]">
-            © {new Date().getFullYear()} Quizzy. {t("All rights reserved.", "सर्वाधिकार सुरक्षित।")}
+            © {new Date().getFullYear()} Quiz Mania. {t("All rights reserved.", "सर्वाधिकार सुरक्षित।")}
           </p>
         </div>
       </div>

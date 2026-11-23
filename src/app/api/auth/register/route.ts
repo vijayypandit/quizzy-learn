@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { prisma, isDbAvailable, markDbStatus } from "@/lib/prisma";
+import { globalStore } from "@/lib/data/db";
 
 export async function POST(request: NextRequest) {
   try {
@@ -13,29 +14,58 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Check if user already exists
-    const existingUser = await prisma.user.findUnique({
-      where: { email },
-    });
+    if (isDbAvailable()) {
+      try {
+        // Check if user already exists
+        const existingUser = await prisma.user.findUnique({
+          where: { email },
+        });
 
-    if (existingUser) {
+        if (existingUser) {
+          return NextResponse.json(
+            { error: "User already exists" },
+            { status: 409 }
+          );
+        }
+
+        // Create user with LEARNER role (default)
+        const user = await prisma.user.create({
+          data: {
+            id,
+            name,
+            email,
+            role: "LEARNER",
+          },
+        });
+
+        return NextResponse.json({ user }, { status: 201 });
+      } catch {
+        markDbStatus(false);
+      }
+    }
+
+    // In-memory fallback
+    if (!globalStore.usersStore) {
+      globalStore.usersStore = [];
+    }
+    const existing = globalStore.usersStore.find((u) => u.email === email);
+    if (existing) {
       return NextResponse.json(
         { error: "User already exists" },
         { status: 409 }
       );
     }
 
-    // Create user with LEARNER role (default)
-    const user = await prisma.user.create({
-      data: {
-        id,
-        name,
-        email,
-        role: "LEARNER",
-      },
-    });
+    const newUser = {
+      id,
+      name,
+      email,
+      role: "LEARNER",
+      createdAt: new Date().toISOString(),
+    };
+    globalStore.usersStore.push(newUser);
 
-    return NextResponse.json({ user }, { status: 201 });
+    return NextResponse.json({ user: newUser }, { status: 201 });
   } catch (error) {
     console.error("Registration error:", error);
     return NextResponse.json(

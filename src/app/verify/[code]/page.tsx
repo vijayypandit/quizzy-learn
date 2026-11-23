@@ -88,7 +88,7 @@ export default function VerifyCertificatePage({
                 <span>{t("VALID CERTIFICATE", "प्रमाणित वैध प्रमाणपत्र")}</span>
               </span>
               <h1 className="text-2xl font-bold text-[#0F2A5C]">
-                {t("Official Quizzy Credential", "आधिकारिक Quizzy क्रेडेंशियल")}
+                {t("Official Quiz Mania Credential", "आधिकारिक Quiz Mania क्रेडेंशियल")}
               </h1>
               <p className="text-xs text-[#64748B] mt-1 font-mono">
                 {t("Certificate ID:", "प्रमाणपत्र संख्या:")} <strong>{cert.certificateCode}</strong>
@@ -164,7 +164,7 @@ export default function VerifyCertificatePage({
             </div>
 
             <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">
-              {message || t("This certificate code does not exist in the official Quizzy registry. Please check the code or contact the organization.", "यह प्रमाणपत्र कोड आधिकारिक Quizzy रजिस्ट्री में मौजूद नहीं है।")}
+              {message || t("This certificate code does not exist in the official Quiz Mania registry. Please check the code or contact the organization.", "यह प्रमाणपत्र कोड आधिकारिक Quiz Mania रजिस्ट्री में मौजूद नहीं है।")}
             </p>
 
             <div className="pt-2">

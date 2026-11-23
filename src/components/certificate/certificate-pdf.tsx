@@ -144,7 +144,7 @@ export function CertificatePDFDoc({ data }: { data: PDFCertificateData }) {
             {/* Header */}
             <View style={styles.header}>
               <View>
-                <Text style={styles.logoText}>Quizzy</Text>
+                <Text style={styles.logoText}>Quiz Mania</Text>
                 <Text style={{ fontSize: 8, color: "#64748B" }}>
                   Official Certificate of Achievement
                 </Text>
@@ -172,7 +172,7 @@ export function CertificatePDFDoc({ data }: { data: PDFCertificateData }) {
               <View>
                 <Text style={styles.codeHighlight}>Certificate ID: {data.certificateCode}</Text>
                 <Text style={styles.metaLeft}>
-                  Verify authenticity at: quizzylearn.com/verify/{data.certificateCode}
+                  Verify authenticity at: quizmania.com/verify/{data.certificateCode}
                 </Text>
               </View>
 

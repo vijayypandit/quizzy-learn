@@ -419,8 +419,8 @@ export default function HomePage() {
             </h2>
             <p className="text-xs sm:text-sm text-[#475569] dark:text-[#A1A1AA] mt-1">
               {t(
-                "Authentic reviews and testimonials from learners and educators advancing their skills every day on Quizzy",
-                "Quizzy पर हर दिन अपने ज्ञान को निखारने वाले शिक्षार्थियों और शिक्षकों की सच्ची समीक्षाएं"
+                "Authentic reviews and testimonials from learners and educators advancing their skills every day on Quiz Mania",
+                "Quiz Mania पर हर दिन अपने ज्ञान को निखारने वाले शिक्षार्थियों और शिक्षकों की सच्ची समीक्षाएं"
               )}
             </p>
           </div>
@@ -486,7 +486,7 @@ export default function HomePage() {
               {/* Footer: User + Date */}
               <div className="pt-4 border-t border-[#E2E8F0] dark:border-[#27272A] flex items-center justify-between text-xs text-[#64748B] dark:text-[#A1A1AA]">
                 <span className="font-semibold text-[#475569] dark:text-[#D4D4D8]">
-                  {fb.userName || "Quizzy learner"}
+                  {fb.userName || "Quiz Mania learner"}
                 </span>
                 <span>{formatQuizDate(fb.createdAt)}</span>
               </div>
@@ -531,7 +531,7 @@ export default function HomePage() {
             <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0] dark:border-[#27272A] mb-4">
               <div>
                 <span className="text-[11px] font-bold uppercase tracking-wider text-[#F97316]">
-                  {t("Shape Quizzy's Future", "Quizzy को बेहतर बनाने में सहयोग दें")}
+                  {t("Shape Quiz Mania's Future", "Quiz Mania को बेहतर बनाने में सहयोग दें")}
                 </span>
                 <h3 className="text-xl font-bold text-[#0F2A5C] dark:text-[#FAFAFA]">
                   {t("We value your thoughts.", "आपके विचार हमारे लिए अमूल्य हैं।")}
@@ -657,8 +657,8 @@ export default function HomePage() {
                 />
                 <span className="text-[11px] text-[#64748B] dark:text-[#A1A1AA] leading-tight">
                   {t(
-                    "Quizzy may display my feedback publicly without my name or email. Publication is subject to administrator review.",
-                    "Quizzy आपकी बात को नाम और ईमेल छिपाकर सार्वजनिक रूप से साझा कर सकता है।"
+                    "Quiz Mania may display my feedback publicly without my name or email. Publication is subject to administrator review.",
+                    "Quiz Mania आपकी बात को नाम और ईमेल छिपाकर सार्वजनिक रूप से साझा कर सकता है।"
                   )}
                 </span>
               </label>

@@ -18,16 +18,16 @@ export function Header() {
       <div className="mx-auto flex h-16 max-w-[1120px] items-center justify-between px-4 sm:px-6">
         {/* Left: Logo & Navigation */}
         <div className="flex items-center gap-8">
-          <Link href="/" className="group flex items-center shrink-0" aria-label="Quizzy Learn Home">
+          <Link href="/" className="group flex items-center shrink-0" aria-label="Quiz Mania Home">
             <Image
               src="/logo.png"
-              alt="Quizzy Learn"
+              alt="Quiz Mania"
               width={160}
               height={34}
               priority
               className="h-8 sm:h-9 w-auto object-contain transition-transform group-hover:scale-105"
             />
-            <span className="sr-only">Quizzy Learn</span>
+            <span className="sr-only">Quiz Mania (Quizzy)</span>
           </Link>
 
           {/* Desktop Navigation Links */}

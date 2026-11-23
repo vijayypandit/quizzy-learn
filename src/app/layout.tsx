@@ -14,7 +14,7 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Quizzy - Learn, Prove, Grow",
+  title: "Quiz Mania - Learn, Prove, Grow",
   description:
     "Create a quiz, challenge your friends, and celebrate every new thing you learn—all in one welcoming space.",
   icons: {
