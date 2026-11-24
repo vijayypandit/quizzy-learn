@@ -2,10 +2,19 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Clock, BookOpen, Share2, ArrowRight, Check } from "lucide-react";
+import {
+  Clock,
+  BookOpen,
+  Share2,
+  ArrowRight,
+  Check,
+  Award,
+  Target,
+  Calendar,
+  Building2,
+  CheckCircle2,
+} from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { Pill } from "@/components/ui/pill";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatQuizDate, getQuizStatus } from "@/lib/utils/date";
 import { useToast } from "@/context/toast-context";
@@ -37,6 +46,65 @@ interface QuizCardProps {
   quiz: QuizCardData;
 }
 
+// Subject color accent mappings for professional visual hierarchy
+function getSubjectTheme(subject: string) {
+  const s = subject.toLowerCase();
+  if (s.includes("bio")) {
+    return {
+      border: "border-l-emerald-500",
+      badgeBg: "bg-emerald-50 dark:bg-emerald-950/40",
+      badgeText: "text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800",
+      dot: "bg-emerald-500",
+    };
+  }
+  if (s.includes("chem")) {
+    return {
+      border: "border-l-purple-500",
+      badgeBg: "bg-purple-50 dark:bg-purple-950/40",
+      badgeText: "text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800",
+      dot: "bg-purple-500",
+    };
+  }
+  if (s.includes("hist")) {
+    return {
+      border: "border-l-amber-500",
+      badgeBg: "bg-amber-50 dark:bg-amber-950/40",
+      badgeText: "text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800",
+      dot: "bg-amber-500",
+    };
+  }
+  if (s.includes("polit")) {
+    return {
+      border: "border-l-indigo-500",
+      badgeBg: "bg-indigo-50 dark:bg-indigo-950/40",
+      badgeText: "text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800",
+      dot: "bg-indigo-500",
+    };
+  }
+  if (s.includes("geog") || s.includes("map")) {
+    return {
+      border: "border-l-sky-500",
+      badgeBg: "bg-sky-50 dark:bg-sky-950/40",
+      badgeText: "text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800",
+      dot: "bg-sky-500",
+    };
+  }
+  if (s.includes("affairs") || s.includes("current")) {
+    return {
+      border: "border-l-rose-500",
+      badgeBg: "bg-rose-50 dark:bg-rose-950/40",
+      badgeText: "text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800",
+      dot: "bg-rose-500",
+    };
+  }
+  return {
+    border: "border-l-[#2563EB]",
+    badgeBg: "bg-blue-50 dark:bg-blue-950/40",
+    badgeText: "text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800",
+    dot: "bg-blue-600",
+  };
+}
+
 export function QuizCard({ quiz }: QuizCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -48,12 +116,13 @@ export function QuizCard({ quiz }: QuizCardProps) {
     currentLang === "hi" && quiz.descriptionHi ? quiz.descriptionHi : quiz.descriptionEn;
 
   const status = getQuizStatus(quiz.startAt, quiz.endAt);
+  const theme = getSubjectTheme(quiz.subject);
 
   const langLabel =
     quiz.language === "BOTH"
-      ? "HI / EN"
+      ? "Bilingual (HI/EN)"
       : quiz.language === "HI"
-      ? "Hindi"
+      ? "Hindi (हिन्दी)"
       : "English";
 
   const handleShare = async (e?: React.MouseEvent) => {
@@ -104,108 +173,157 @@ export function QuizCard({ quiz }: QuizCardProps) {
   };
 
   return (
-    <Card className="relative overflow-hidden flex flex-col justify-between border border-[#DBEAFE] dark:border-[#27272A] bg-white dark:bg-[#121214] transition-all hover:shadow-xl dark:hover:shadow-[0_12px_32px_rgba(0,0,0,0.8)] hover:scale-[1.02] rounded-2xl shadow-[0_.35rem_1.25rem_#1725540a]">
+    <Card className={`relative overflow-hidden flex flex-col justify-between border-l-4 ${theme.border} border-t border-r border-b border-[#E2E8F0] dark:border-[#27272A] bg-white dark:bg-[#121215] transition-all duration-300 hover:shadow-xl hover:-translate-y-1 hover:border-[#CBD5E1] dark:hover:border-[#3F3F46] rounded-2xl group shadow-sm`}>
       {/* Challenge Gold Diagonal Ribbon */}
       {quiz.isChallenge && (
         <div className="absolute top-0 right-0 w-28 h-28 overflow-hidden pointer-events-none z-10">
-          <div className="bg-[#FACC15] text-[#854D0E] font-bold text-[11px] py-1 text-center shadow-sm transform rotate-45 translate-x-7 translate-y-4 w-32 uppercase tracking-wider">
-            Challenge
+          <div className="bg-gradient-to-r from-amber-400 to-yellow-500 text-amber-950 font-extrabold text-[10px] py-1 text-center shadow-md transform rotate-45 translate-x-8 translate-y-3 w-32 uppercase tracking-widest border-b border-yellow-300">
+            ★ Challenge
           </div>
         </div>
       )}
 
-      <div className="p-6 pb-4">
-        {/* Top Row: [Subject Pill] [Language Pill] [Open now Green Pill] */}
-        <div className="flex flex-wrap items-center gap-2 mb-4">
-          <Pill variant="subject" className="font-medium text-xs">
+      <div className="p-5 sm:p-6 pb-3">
+        {/* Top Badges Row: Subject, Language, Status, Partner */}
+        <div className="flex flex-wrap items-center gap-2 mb-3 pr-6">
+          {/* Subject Pill with colored accent dot */}
+          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${theme.badgeBg} ${theme.badgeText}`}>
+            <span className={`h-1.5 w-1.5 rounded-full ${theme.dot}`} />
             {quiz.subject}
-          </Pill>
-          <Pill variant="language" className="font-medium text-xs">
+          </span>
+
+          {/* Language Pill */}
+          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#F1F5F9] dark:bg-[#1C1C21] text-[#475569] dark:text-[#A1A1AA] border border-[#E2E8F0] dark:border-[#27272A]">
             {langLabel}
-          </Pill>
+          </span>
+
+          {/* Status Badge */}
           {status === "open" && (
-            <Badge variant="open" className="text-xs font-medium">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
               {t("Open now", "अभी खुला है")}
-            </Badge>
+            </span>
           )}
           {status === "upcoming" && (
-            <Badge variant="upcoming" className="text-xs font-medium">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
               {t("Upcoming", "आगामी")}
-            </Badge>
+            </span>
           )}
           {status === "ended" && (
-            <Badge variant="closed" className="text-xs font-medium">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
               {t("Ended", "समाप्त")}
-            </Badge>
+            </span>
+          )}
+
+          {quiz.isPartner && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+              <Building2 className="h-3 w-3" />
+              {quiz.organization?.name || "Vijay Classes"}
+            </span>
           )}
         </div>
 
-        {/* Title bold 18px */}
-        <h3 className="text-lg font-bold text-[#0F2A5C] leading-snug mb-2">
+        {/* Title */}
+        <h3 className="text-base sm:text-lg font-bold text-[#0F2A5C] dark:text-[#FAFAFA] leading-snug mb-2 group-hover:text-[#2563EB] dark:group-hover:text-blue-400 transition-colors">
           {title}
         </h3>
 
-        {/* Description: 2 lines + "View more" */}
-        <div className="text-sm text-[#475569] mb-4">
+        {/* Description: 2 lines with expand toggle */}
+        <div className="text-xs sm:text-sm text-[#475569] dark:text-[#A1A1AA] mb-4 leading-relaxed">
           <p className={expanded ? "" : "line-clamp-2"}>{description}</p>
           {description && description.length > 80 && (
             <button
               onClick={() => setExpanded(!expanded)}
-              className="text-[#2563EB] hover:underline font-medium text-xs mt-1 block"
+              className="text-[#2563EB] dark:text-blue-400 hover:underline font-semibold text-xs mt-1 block"
             >
               {expanded ? t("View less", "कम देखें") : t("View more", "और देखें")}
             </button>
           )}
         </div>
 
-        {/* Scheduled start & end dates */}
-        <div className="space-y-1 text-xs text-[#64748B] bg-[#F8FAFC] p-3 rounded-lg border border-[#E2E8F0]">
-          <div>
-            <span className="font-semibold text-[#475569]">
-              {t("Scheduled start:", "शुरू होने का समय:")}{" "}
+        {/* Professional Exam Specification Box (Metrics Dashboard) */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-[#18181C] border border-[#E2E8F0] dark:border-[#27272A] text-xs">
+          {/* Duration */}
+          <div className="flex flex-col">
+            <span className="text-[10px] uppercase font-bold tracking-wider text-[#64748B] dark:text-[#71717A] flex items-center gap-1">
+              <Clock className="h-3 w-3 text-[#2563EB]" />
+              {t("Time", "समय")}
             </span>
-            {formatQuizDate(quiz.startAt)}
+            <span className="font-semibold text-[#0F2A5C] dark:text-[#FAFAFA] mt-0.5">
+              {quiz.durationMinutes} {t("mins", "मिनट")}
+            </span>
           </div>
-          <div>
-            <span className="font-semibold text-[#475569]">
-              {t("Scheduled end:", "समाप्त होने का समय:")}{" "}
+
+          {/* Total Questions */}
+          <div className="flex flex-col">
+            <span className="text-[10px] uppercase font-bold tracking-wider text-[#64748B] dark:text-[#71717A] flex items-center gap-1">
+              <BookOpen className="h-3 w-3 text-[#2563EB]" />
+              {t("Questions", "प्रश्न")}
             </span>
-            {formatQuizDate(quiz.endAt)}
+            <span className="font-semibold text-[#0F2A5C] dark:text-[#FAFAFA] mt-0.5">
+              {quiz.totalQuestions || 20} {t("MCQs", "प्रश्न")}
+            </span>
+          </div>
+
+          {/* Pass Benchmark */}
+          <div className="flex flex-col">
+            <span className="text-[10px] uppercase font-bold tracking-wider text-[#64748B] dark:text-[#71717A] flex items-center gap-1">
+              <Target className="h-3 w-3 text-emerald-600" />
+              {t("Cutoff", "कटऑफ")}
+            </span>
+            <span className="font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">
+              {quiz.passingPercent || 60}%
+            </span>
+          </div>
+
+          {/* Certificate Ready */}
+          <div className="flex flex-col">
+            <span className="text-[10px] uppercase font-bold tracking-wider text-[#64748B] dark:text-[#71717A] flex items-center gap-1">
+              <Award className="h-3 w-3 text-amber-500" />
+              {t("Award", "प्रमाणपत्र")}
+            </span>
+            <span className="font-semibold text-[#0F2A5C] dark:text-[#FAFAFA] mt-0.5 truncate">
+              {t("Verified PDF", "सत्यापित PDF")}
+            </span>
           </div>
         </div>
+
+        {/* Scheduled Start & End Timeline (Compact Badge) */}
+        {(quiz.startAt || quiz.endAt) && (
+          <div className="mt-3 flex items-center gap-2 text-[11px] text-[#64748B] dark:text-[#A1A1AA]">
+            <Calendar className="h-3 w-3 text-[#94A3B8]" />
+            <span className="truncate">
+              {t("Window:", "सत्र:")} {formatQuizDate(quiz.startAt)} – {formatQuizDate(quiz.endAt)}
+            </span>
+          </div>
+        )}
       </div>
 
+      {/* Card Action Footer */}
       <div>
-        {/* Divider */}
-        <div className="border-t border-[#E2E8F0]" />
-
-        {/* Bottom Row */}
-        <div className="p-4 sm:p-6 pt-4 flex flex-wrap items-center justify-between gap-3">
-          {/* Bottom Left: [Clock] Duration, [Book] Questions */}
-          <div className="flex items-center gap-4 text-xs font-medium text-[#475569]">
-            <span className="flex items-center gap-1.5">
-              <Clock className="h-4 w-4 text-[#2563EB]" />
-              {quiz.durationMinutes} {t("minutes", "मिनट")}
-            </span>
-            <span className="flex items-center gap-1.5">
-              <BookOpen className="h-4 w-4 text-[#2563EB]" />
-              {quiz.totalQuestions || 20} {t("questions", "प्रश्न")}
+        <div className="border-t border-[#E2E8F0] dark:border-[#27272A]" />
+        <div className="p-4 sm:p-5 pt-3.5 flex items-center justify-between gap-3 bg-[#FCFDFE] dark:bg-[#141417]">
+          {/* Left: Quick Status or Accreditation */}
+          <div className="flex items-center gap-1.5 text-xs text-[#64748B] dark:text-[#A1A1AA]">
+            <CheckCircle2 className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+            <span className="font-medium text-[11px]">
+              {quiz.isPartner ? t("Accredited Partner Test", "मान्यता प्राप्त पार्टनर टेस्ट") : t("Standard Curriculum", "मानक पाठ्यक्रम")}
             </span>
           </div>
 
-          {/* Bottom Right: [Start quiz] [Share / invite] */}
+          {/* Right: Share + Start Quiz Actions */}
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={handleShare}
-              className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-[10px] bg-[#EFF6FF] dark:bg-[#18181B] text-[#2563EB] dark:text-blue-400 hover:bg-[#DBEAFE] dark:hover:bg-[#27272A] border border-transparent dark:border-[#27272A] text-xs font-medium transition-all hover:scale-105 active:scale-95"
-              title={t("Share / invite", "शेयर / आमंत्रित करें")}
+              className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl bg-white dark:bg-[#1C1C21] text-[#475569] dark:text-[#A1A1AA] hover:text-[#2563EB] dark:hover:text-blue-400 border border-[#E2E8F0] dark:border-[#27272A] hover:border-[#CBD5E1] dark:hover:border-[#3F3F46] text-xs font-semibold transition-all hover:scale-105 active:scale-95 shadow-2xs"
+              title={t("Share test link with colleagues / students", "साथियों के साथ टेस्ट साझा करें")}
               aria-label="Share quiz link"
             >
               {copied ? (
                 <>
                   <Check className="h-3.5 w-3.5 text-emerald-500 animate-in zoom-in-50" />
-                  <span className="hidden sm:inline text-emerald-600 dark:text-emerald-400 font-semibold">
+                  <span className="text-emerald-600 dark:text-emerald-400 font-bold">
                     {t("Copied!", "कॉपी!")}
                   </span>
                 </>
@@ -221,23 +339,124 @@ export function QuizCard({ quiz }: QuizCardProps) {
 
             {status === "open" ? (
               <Link href={`/quiz/${quiz.id}`}>
-                <Button variant="primary" size="sm" className="h-9 px-3.5 text-xs flex items-center gap-1">
-                  <span>{t("Start quiz", "शुरू करें")}</span>
+                <Button variant="primary" size="sm" className="h-9 px-4 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm hover:shadow-md transition-all hover:scale-105 active:scale-95 bg-[#2563EB] hover:bg-[#1D4ED8]">
+                  <span>{t("Take Quiz", "क्विज़ शुरू करें")}</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Button>
               </Link>
             ) : status === "upcoming" ? (
-              <Button variant="outline" size="sm" disabled className="h-9 px-3.5 text-xs text-[#94A3B8]">
+              <Button variant="outline" size="sm" disabled className="h-9 px-3 rounded-xl text-xs font-medium text-[#94A3B8]">
                 {t("Starts soon", "जल्द शुरू होगा")}
               </Button>
             ) : (
-              <Button variant="outline" size="sm" disabled className="h-9 px-3.5 text-xs text-[#94A3B8]">
-                {t("Ended", "समाप्त")}
+              <Button variant="outline" size="sm" disabled className="h-9 px-3 rounded-xl text-xs font-medium text-[#94A3B8]">
+                {t("Closed", "समाप्त")}
               </Button>
             )}
           </div>
         </div>
       </div>
     </Card>
+  );
+}
+
+// Compact Syllabus / Table Row Component for professional tabular scanning
+export function QuizRowItem({ quiz }: { quiz: QuizCardData }) {
+  const [copied, setCopied] = useState(false);
+  const { toast } = useToast();
+  const { language: currentLang, t } = useLanguage();
+
+  const title = currentLang === "hi" && quiz.titleHi ? quiz.titleHi : quiz.titleEn;
+  const status = getQuizStatus(quiz.startAt, quiz.endAt);
+  const theme = getSubjectTheme(quiz.subject);
+
+  const handleShare = async (e?: React.MouseEvent) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    const url = `${window.location.origin}/quiz/${quiz.id}`;
+    let success = false;
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(url);
+        success = true;
+      }
+    } catch {
+      success = false;
+    }
+    if (success) {
+      setCopied(true);
+      toast(t("Link copied to clipboard!", "लिंक क्लिपबोर्ड पर कॉपी हो गया!"));
+      setTimeout(() => setCopied(false), 2200);
+    }
+  };
+
+  return (
+    <div className={`p-4 rounded-xl border border-[#E2E8F0] dark:border-[#27272A] bg-white dark:bg-[#121215] flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all hover:shadow-md hover:border-[#2563EB]/40 border-l-4 ${theme.border}`}>
+      {/* Left: Info */}
+      <div className="flex-1 space-y-1.5 min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${theme.badgeBg} ${theme.badgeText}`}>
+            <span className={`h-1.5 w-1.5 rounded-full ${theme.dot}`} />
+            {quiz.subject}
+          </span>
+          <span className="text-[11px] font-medium text-[#64748B] dark:text-[#A1A1AA] bg-[#F1F5F9] dark:bg-[#1C1C21] px-2 py-0.5 rounded-md border border-[#E2E8F0] dark:border-[#27272A]">
+            {quiz.language === "BOTH" ? "Bilingual" : quiz.language}
+          </span>
+          {quiz.isChallenge && (
+            <span className="text-[10px] font-extrabold uppercase tracking-wide bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 px-2 py-0.5 rounded">
+              ★ Challenge
+            </span>
+          )}
+        </div>
+        <h4 className="text-sm font-bold text-[#0F2A5C] dark:text-[#FAFAFA] truncate">
+          {title}
+        </h4>
+        <p className="text-xs text-[#64748B] dark:text-[#A1A1AA] line-clamp-1">
+          {quiz.descriptionEn}
+        </p>
+      </div>
+
+      {/* Middle: Metrics */}
+      <div className="flex items-center gap-4 text-xs font-medium text-[#475569] dark:text-[#A1A1AA] shrink-0 border-y md:border-y-0 md:border-x border-[#E2E8F0] dark:border-[#27272A] py-2 md:py-0 md:px-5">
+        <div className="flex items-center gap-1" title="Duration">
+          <Clock className="h-3.5 w-3.5 text-[#2563EB]" />
+          <span>{quiz.durationMinutes}m</span>
+        </div>
+        <div className="flex items-center gap-1" title="Questions">
+          <BookOpen className="h-3.5 w-3.5 text-[#2563EB]" />
+          <span>{quiz.totalQuestions || 20} Qs</span>
+        </div>
+        <div className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400" title="Passing Cutoff">
+          <Target className="h-3.5 w-3.5" />
+          <span>{quiz.passingPercent || 60}% Cutoff</span>
+        </div>
+      </div>
+
+      {/* Right: Actions */}
+      <div className="flex items-center gap-2 shrink-0">
+        <button
+          onClick={handleShare}
+          className="h-8 px-2.5 rounded-lg border border-[#E2E8F0] dark:border-[#27272A] text-xs font-semibold text-[#475569] dark:text-[#A1A1AA] hover:text-[#2563EB] dark:hover:text-blue-400 transition-colors"
+          title="Share test"
+        >
+          {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Share2 className="h-3.5 w-3.5" />}
+        </button>
+
+        {status === "open" ? (
+          <Link href={`/quiz/${quiz.id}`}>
+            <Button variant="primary" size="sm" className="h-8 px-3.5 text-xs font-bold flex items-center gap-1">
+              <span>{t("Take Test", "टेस्ट दें")}</span>
+              <ArrowRight className="h-3 w-3" />
+            </Button>
+          </Link>
+        ) : (
+          <Button variant="outline" size="sm" disabled className="h-8 px-3 text-xs text-[#94A3B8]">
+            {status === "upcoming" ? t("Soon", "जल्द") : t("Ended", "समाप्त")}
+          </Button>
+        )}
+      </div>
+    </div>
   );
 }

@@ -9,10 +9,18 @@ import {
   ChevronLeft,
   ChevronRight,
   Filter,
+  LayoutGrid,
+  List,
+  Sparkles,
+  BookOpen,
+  Award,
+  ShieldCheck,
+  Compass,
+  GraduationCap,
+  Layers,
 } from "lucide-react";
-import { QuizCard, QuizCardData } from "@/components/quiz/quiz-card";
+import { QuizCard, QuizRowItem, QuizCardData } from "@/components/quiz/quiz-card";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { useLanguage } from "@/context/language-context";
 
@@ -31,12 +39,49 @@ const SUBJECT_LIST = [
   "World Map",
 ];
 
+// Defined academic & competitive exam tracks for professional students
+const EXAM_TRACKS = [
+  {
+    id: "general-studies",
+    titleEn: "Civil Services & General Studies Track",
+    titleHi: "सिविल सेवा एवं सामान्य अध्ययन ट्रैक",
+    descriptionEn: "Core foundational subjects essential for UPSC, State PSC, SSC, and competitive civil entrance examinations.",
+    descriptionHi: "यूपीएससी, राज्य लोक सेवा आयोग और अन्य प्रतियोगी परीक्षाओं के लिए मुख्य विषय।",
+    subjects: ["History", "Polity", "Geography", "World Map"],
+    icon: Compass,
+    accent: "from-blue-600 to-indigo-600",
+  },
+  {
+    id: "science-tech",
+    titleEn: "Science & Technology Foundation",
+    titleHi: "विज्ञान एवं प्रौद्योगिकी आधार",
+    descriptionEn: "Rigorous testing modules in fundamental life sciences and chemical principles for academic and technical benchmarks.",
+    descriptionHi: "वैज्ञानिक और तकनीकी मानकों के लिए जीव विज्ञान एवं रसायन विज्ञान के महत्वपूर्ण परीक्षण।",
+    subjects: ["Biology", "Chemistry"],
+    icon: BookOpen,
+    accent: "from-emerald-600 to-teal-600",
+  },
+  {
+    id: "current-gk",
+    titleEn: "Current Affairs & Static General Knowledge",
+    titleHi: "समसामयिकी एवं सामान्य ज्ञान",
+    descriptionEn: "Daily dynamic intelligence, national milestones, and static facts to stay ahead in competitive evaluation.",
+    descriptionHi: "प्रतियोगी परीक्षाओं में आगे रहने के लिए दैनिक समसामयिकी और महत्वपूर्ण सामान्य ज्ञान।",
+    subjects: ["Current Affairs", "GK"],
+    icon: Sparkles,
+    accent: "from-orange-500 to-amber-600",
+  },
+];
+
 function MarketplaceContent() {
   const searchParams = useSearchParams();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
   const [quizzes, setQuizzes] = useState<QuizCardData[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // View state: "tracks" (curated tracks) | "grid" (subject cards) | "table" (compact syllabus list)
+  const [viewMode, setViewMode] = useState<"tracks" | "grid" | "table">("tracks");
 
   // Filters state
   const [searchTerm, setSearchTerm] = useState(searchParams.get("search") || "");
@@ -115,44 +160,132 @@ function MarketplaceContent() {
 
   return (
     <div className="mx-auto max-w-[1120px] px-4 sm:px-6 py-8">
-      {/* Top Banner */}
-      <div className="mb-8 rounded-2xl bg-white dark:bg-[#121214] border border-[#E2E8F0] dark:border-[#27272A] p-6 sm:p-8 shadow-sm">
+      {/* Top Banner / Hero */}
+      <div className="mb-8 rounded-2xl bg-white dark:bg-[#121215] border border-[#E2E8F0] dark:border-[#27272A] p-6 sm:p-8 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-sm font-medium text-[#475569] dark:text-[#A1A1AA] hover:text-[#2563EB] dark:hover:text-[#FAFAFA] transition-colors"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-[#475569] dark:text-[#A1A1AA] hover:text-[#2563EB] dark:hover:text-[#FAFAFA] transition-colors"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>{t("Back to Home", "मुख्य पृष्ठ पर वापस")}</span>
           </Link>
           <div className="flex items-center gap-2">
-            <Badge variant="open" className="text-xs">
-              {t("Open now", "अभी खुला है")}
-            </Badge>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+              {t("13 Active Test Series", "13 सक्रिय टेस्ट सीरीज़")}
+            </span>
           </div>
         </div>
 
-        <h1 className="text-2xl sm:text-3xl font-bold text-[#0F2A5C] dark:text-[#FAFAFA] mb-2">
-          {t("Find your next challenge", "अपनी अगली चुनौती खोजें")}
-        </h1>
-        <p className="text-sm sm:text-base text-[#475569] dark:text-[#A1A1AA] max-w-3xl leading-relaxed">
-          {t(
-            "Discover public quizzes, explore a subject, and put your knowledge to the test. Join live competitions and earn verified achievements.",
-            "सार्वजनिक प्रश्नोत्तरी खोजें, किसी विषय का अन्वेषण करें और अपने ज्ञान का परीक्षण करें।"
-          )}
-        </p>
+        <div className="max-w-3xl">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0F2A5C] dark:text-[#FAFAFA] tracking-tight mb-2">
+            {t("Professional Quiz & Assessment Marketplace", "व्यावसायिक क्विज़ एवं मूल्यांकन मार्केटप्लेस")}
+          </h1>
+          <p className="text-sm sm:text-base text-[#475569] dark:text-[#A1A1AA] leading-relaxed">
+            {t(
+              "Structured examination tracks and comprehensive test series designed for students, civil service candidates, and competitive exam aspirants. Test knowledge, measure cutoff readiness, and earn verified credentials.",
+              "छात्रों और प्रतियोगी परीक्षा अभ्यर्थियों के लिए तैयार किए गए सुव्यवस्थित टेस्ट सीरीज़। अपने ज्ञान का परीक्षण करें और सत्यापित प्रमाणपत्र प्राप्त करें।"
+            )}
+          </p>
+        </div>
+
+        {/* Quick Portal Metrics Row for Students */}
+        <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3 pt-6 border-t border-[#E2E8F0] dark:border-[#27272A]">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-[#2563EB]">
+              <GraduationCap className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-xs text-[#64748B] dark:text-[#71717A] font-medium">{t("Curriculum Tests", "पाठ्यक्रम टेस्ट")}</p>
+              <p className="text-sm font-bold text-[#0F2A5C] dark:text-[#FAFAFA]">13 {t("Modules", "मॉड्यूल")}</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-600">
+              <BookOpen className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-xs text-[#64748B] dark:text-[#71717A] font-medium">{t("Total Question Bank", "कुल प्रश्न बैंक")}</p>
+              <p className="text-sm font-bold text-[#0F2A5C] dark:text-[#FAFAFA]">260+ {t("Verified MCQs", "सत्यापित प्रश्न")}</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600">
+              <Award className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-xs text-[#64748B] dark:text-[#71717A] font-medium">{t("Certificate Ready", "प्रमाणपत्र उपलब्ध")}</p>
+              <p className="text-sm font-bold text-[#0F2A5C] dark:text-[#FAFAFA]">100% {t("Tests Eligible", "सभी टेस्ट")}</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600">
+              <ShieldCheck className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-xs text-[#64748B] dark:text-[#71717A] font-medium">{t("Partner Standard", "पार्टनर मानक")}</p>
+              <p className="text-sm font-bold text-[#0F2A5C] dark:text-[#FAFAFA]">Vijay Classes</p>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Filter Box: "Find a quiz" */}
-      <Card className="mb-8 p-6 bg-white dark:bg-[#121214] border border-[#E2E8F0] dark:border-[#27272A] shadow-sm">
-        <div className="flex items-center gap-2 mb-4 pb-3 border-b border-[#E2E8F0] dark:border-[#27272A]">
-          <Filter className="h-4 w-4 text-[#2563EB] dark:text-blue-400" />
-          <h2 className="text-base font-bold text-[#0F2A5C] dark:text-[#FAFAFA]">
-            {t("Find a quiz", "प्रश्नोत्तरी खोजें")}
-          </h2>
+      <Card className="mb-8 p-5 sm:p-6 bg-white dark:bg-[#121215] border border-[#E2E8F0] dark:border-[#27272A] shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 pb-3 border-b border-[#E2E8F0] dark:border-[#27272A]">
+          <div className="flex items-center gap-2">
+            <Filter className="h-4 w-4 text-[#2563EB] dark:text-blue-400" />
+            <h2 className="text-base font-bold text-[#0F2A5C] dark:text-[#FAFAFA]">
+              {t("Filter & Organize Assessments", "प्रश्नोत्तरी खोजें एवं व्यवस्थित करें")}
+            </h2>
+          </div>
+
+          {/* View Mode Toggle Buttons */}
+          <div className="inline-flex items-center p-1 rounded-xl bg-[#F1F5F9] dark:bg-[#18181C] border border-[#E2E8F0] dark:border-[#27272A]">
+            <button
+              onClick={() => setViewMode("tracks")}
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+                viewMode === "tracks"
+                  ? "bg-white dark:bg-[#27272A] text-[#2563EB] dark:text-white shadow-xs"
+                  : "text-[#64748B] dark:text-[#A1A1AA] hover:text-[#0F2A5C] dark:hover:text-white"
+              }`}
+              title="View by Curated Exam Tracks"
+            >
+              <Layers className="h-3.5 w-3.5" />
+              <span>{t("Exam Tracks", "परीक्षा ट्रैक")}</span>
+            </button>
+            <button
+              onClick={() => setViewMode("grid")}
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+                viewMode === "grid"
+                  ? "bg-white dark:bg-[#27272A] text-[#2563EB] dark:text-white shadow-xs"
+                  : "text-[#64748B] dark:text-[#A1A1AA] hover:text-[#0F2A5C] dark:hover:text-white"
+              }`}
+              title="View as Grid Cards"
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span>{t("Card Grid", "कार्ड ग्रिड")}</span>
+            </button>
+            <button
+              onClick={() => setViewMode("table")}
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+                viewMode === "table"
+                  ? "bg-white dark:bg-[#27272A] text-[#2563EB] dark:text-white shadow-xs"
+                  : "text-[#64748B] dark:text-[#A1A1AA] hover:text-[#0F2A5C] dark:hover:text-white"
+              }`}
+              title="View as Compact Syllabus Table"
+            >
+              <List className="h-3.5 w-3.5" />
+              <span>{t("Syllabus List", "सिलेबस सूची")}</span>
+            </button>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
           {/* Search Input */}
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#94A3B8]" />
@@ -195,10 +328,10 @@ function MarketplaceContent() {
         </div>
 
         {/* Language Filter Pills & Partner Checkbox */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2 border-t border-[#F1F5F9] dark:border-[#1E1E24]">
           {/* Language Pills */}
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-medium text-[#475569] dark:text-[#A1A1AA] mr-1">
+            <span className="text-xs font-semibold text-[#475569] dark:text-[#A1A1AA] mr-1">
               {t("Language:", "भाषा:")}
             </span>
             {[
@@ -210,9 +343,9 @@ function MarketplaceContent() {
               <button
                 key={lang.id}
                 onClick={() => setSelectedLanguage(lang.id)}
-                className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition-all ${
                   selectedLanguage === lang.id
-                    ? "bg-[#2563EB] text-white"
+                    ? "bg-[#2563EB] text-white shadow-xs"
                     : "bg-[#EFF6FF] dark:bg-[#18181B] text-[#2563EB] dark:text-blue-400 hover:bg-[#DBEAFE] dark:hover:bg-[#27272A]"
                 }`}
               >
@@ -222,7 +355,7 @@ function MarketplaceContent() {
           </div>
 
           {/* Partner Only Checkbox */}
-          <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-[#0F2A5C] dark:text-[#FAFAFA]">
+          <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-[#0F2A5C] dark:text-[#FAFAFA]">
             <input
               type="checkbox"
               checked={partnerOnly}
@@ -245,7 +378,7 @@ function MarketplaceContent() {
               <button
                 key={subj}
                 onClick={() => setSelectedSubject(subj)}
-                className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium transition-all ${
+                className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition-all ${
                   isSelected
                     ? "bg-[#2563EB] text-white shadow-sm"
                     : "bg-white dark:bg-[#18181B] text-[#475569] dark:text-[#A1A1AA] border border-[#E2E8F0] dark:border-[#27272A] hover:bg-[#F8FAFC] dark:hover:bg-[#27272A]"
@@ -254,7 +387,7 @@ function MarketplaceContent() {
                 <span>{subj === "All" ? t("All quizzes", "सभी प्रश्नोत्तरी") : subj}</span>
                 <span
                   className={`rounded-full px-1.5 py-0.2 text-[10px] ${
-                    isSelected ? "bg-white/20 text-white" : "bg-[#EFF6FF] dark:bg-[#27272A] text-[#2563EB] dark:text-blue-400"
+                    isSelected ? "bg-white/20 text-white font-bold" : "bg-[#EFF6FF] dark:bg-[#27272A] text-[#2563EB] dark:text-blue-400 font-bold"
                   }`}
                 >
                   {count}
@@ -269,17 +402,17 @@ function MarketplaceContent() {
       {loading && (
         <div className="py-20 text-center">
           <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-[#2563EB] border-r-transparent"></div>
-          <p className="mt-3 text-sm text-[#475569]">{t("Loading quizzes...", "प्रश्नोत्तरी लोड हो रही है...")}</p>
+          <p className="mt-3 text-sm text-[#475569] dark:text-[#A1A1AA] font-medium">{t("Loading quizzes...", "प्रश्नोत्तरी लोड हो रही है...")}</p>
         </div>
       )}
 
       {/* Empty State */}
       {!loading && quizzes.length === 0 && (
-        <div className="rounded-2xl border border-dashed border-[#E2E8F0] bg-white p-12 text-center">
-          <p className="text-base font-semibold text-[#0F2A5C] mb-1">
+        <div className="rounded-2xl border border-dashed border-[#E2E8F0] dark:border-[#27272A] bg-white dark:bg-[#121215] p-12 text-center">
+          <p className="text-base font-bold text-[#0F2A5C] dark:text-[#FAFAFA] mb-1">
             {t("No quizzes found", "कोई प्रश्नोत्तरी नहीं मिली")}
           </p>
-          <p className="text-sm text-[#475569] mb-4">
+          <p className="text-sm text-[#475569] dark:text-[#A1A1AA] mb-4">
             {t(
               "Try adjusting your search query, filters, or language selection.",
               "कृपया अपनी खोज या फ़िल्टर बदलकर पुनः प्रयास करें।"
@@ -292,15 +425,84 @@ function MarketplaceContent() {
               setSelectedLanguage("ALL");
               setPartnerOnly(false);
             }}
-            className="text-xs font-medium text-[#2563EB] hover:underline"
+            className="text-xs font-bold text-[#2563EB] dark:text-blue-400 hover:underline"
           >
             {t("Reset all filters", "सभी फ़िल्टर रीसेट करें")}
           </button>
         </div>
       )}
 
-      {/* Grouped Quizzes by Subject */}
-      {!loading && quizzes.length > 0 && (
+      {/* 1. VIEW MODE: CURATED EXAM TRACKS (Structured for Professional Students) */}
+      {!loading && quizzes.length > 0 && viewMode === "tracks" && (
+        <div className="space-y-12">
+          {EXAM_TRACKS.map((track) => {
+            const trackQuizzes = quizzes.filter((q) => track.subjects.includes(q.subject));
+            if (trackQuizzes.length === 0) return null;
+            const TrackIcon = track.icon;
+
+            return (
+              <div key={track.id} className="rounded-2xl border border-[#E2E8F0] dark:border-[#27272A] bg-[#FAFBFD] dark:bg-[#141418] p-5 sm:p-7 space-y-6 shadow-xs">
+                {/* Track Header */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E2E8F0] dark:border-[#27272A]">
+                  <div className="flex items-start gap-3">
+                    <div className="p-2.5 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-[#2563EB] dark:text-blue-400 shrink-0 mt-0.5">
+                      <TrackIcon className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h2 className="text-lg sm:text-xl font-bold text-[#0F2A5C] dark:text-[#FAFAFA]">
+                          {language === "hi" ? track.titleHi : track.titleEn}
+                        </h2>
+                        <span className="rounded-full bg-blue-100 dark:bg-blue-950/40 text-[#2563EB] dark:text-blue-300 font-bold px-2 py-0.5 text-xs">
+                          {trackQuizzes.length} {t("Tests", "टेस्ट")}
+                        </span>
+                      </div>
+                      <p className="text-xs sm:text-sm text-[#475569] dark:text-[#A1A1AA] mt-1 max-w-2xl leading-relaxed">
+                        {language === "hi" ? track.descriptionHi : track.descriptionEn}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Track Cards Grid */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {trackQuizzes.map((quiz) => (
+                    <QuizCard key={quiz.id} quiz={quiz} />
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+
+          {/* Any quizzes not belonging to the 3 main tracks (e.g. standalone or general) */}
+          {(() => {
+            const mainTrackSubjects = new Set(EXAM_TRACKS.flatMap((t) => t.subjects));
+            const otherQuizzes = quizzes.filter((q) => !mainTrackSubjects.has(q.subject));
+            if (otherQuizzes.length === 0) return null;
+
+            return (
+              <div className="rounded-2xl border border-[#E2E8F0] dark:border-[#27272A] bg-[#FAFBFD] dark:bg-[#141418] p-5 sm:p-7 space-y-6">
+                <div className="flex items-center gap-2 pb-4 border-b border-[#E2E8F0] dark:border-[#27272A]">
+                  <h2 className="text-lg sm:text-xl font-bold text-[#0F2A5C] dark:text-[#FAFAFA]">
+                    {t("Special & Additional Competitions", "विशेष एवं अतिरिक्त प्रतियोगिताएं")}
+                  </h2>
+                  <span className="rounded-full bg-blue-100 dark:bg-blue-950/40 text-[#2563EB] dark:text-blue-300 font-bold px-2 py-0.5 text-xs">
+                    {otherQuizzes.length}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {otherQuizzes.map((quiz) => (
+                    <QuizCard key={quiz.id} quiz={quiz} />
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
+        </div>
+      )}
+
+      {/* 2. VIEW MODE: SUBJECT GROUPED CAROUSEL / GRID (Standard View) */}
+      {!loading && quizzes.length > 0 && viewMode === "grid" && (
         <div className="space-y-12">
           {Object.entries(groupedQuizzes).map(([subjectName, subjectQuizzes]) => (
             <SubjectGroupSection
@@ -309,6 +511,31 @@ function MarketplaceContent() {
               quizzes={subjectQuizzes}
             />
           ))}
+        </div>
+      )}
+
+      {/* 3. VIEW MODE: COMPACT SYLLABUS LIST VIEW (Matrix Table for serious students) */}
+      {!loading && quizzes.length > 0 && viewMode === "table" && (
+        <div className="rounded-2xl border border-[#E2E8F0] dark:border-[#27272A] bg-white dark:bg-[#121215] p-5 sm:p-6 space-y-3 shadow-xs">
+          <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0] dark:border-[#27272A]">
+            <div>
+              <h3 className="text-base font-bold text-[#0F2A5C] dark:text-[#FAFAFA]">
+                {t("Comprehensive Syllabus & Test Schedule", "व्यापक पाठ्यक्रम एवं परीक्षा सारणी")}
+              </h3>
+              <p className="text-xs text-[#64748B] dark:text-[#A1A1AA]">
+                {t("Rapid scan and direct test initiation across all modules.", "सभी मॉड्यूलों का त्वरित अवलोकन और सीधा टेस्ट प्रारंभ करें।")}
+              </p>
+            </div>
+            <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950/40 text-[#2563EB] dark:text-blue-400 border border-blue-200 dark:border-blue-800">
+              {quizzes.length} {t("Total Tests", "कुल टेस्ट")}
+            </span>
+          </div>
+
+          <div className="space-y-3 pt-2">
+            {quizzes.map((quiz) => (
+              <QuizRowItem key={quiz.id} quiz={quiz} />
+            ))}
+          </div>
         </div>
       )}
     </div>
