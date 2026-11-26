@@ -19,6 +19,7 @@ export interface QuizFilterParams {
   includeDrafts?: boolean;
   includeAllApprovals?: boolean;
   approvalStatus?: "PENDING_APPROVAL" | "APPROVED" | "REJECTED";
+  summaryOnly?: boolean;
 }
 
 export interface QuizWithQuestions extends SeedQuiz {
@@ -282,9 +283,11 @@ export async function getQuizzes(params: QuizFilterParams = {}): Promise<QuizWit
           ...(params.creatorId ? { creatorId: params.creatorId } : {}),
         },
         include: {
-          organization: true,
+          organization: { select: { name: true } },
           creator: { select: { name: true } },
-          questions: true,
+          ...(params.summaryOnly
+            ? { _count: { select: { questions: true } } }
+            : { questions: true }),
         },
         orderBy: {
           createdAt: params.sort === "oldest" ? "asc" : "desc",
@@ -292,7 +295,25 @@ export async function getQuizzes(params: QuizFilterParams = {}): Promise<QuizWit
       });
 
       if (dbQuizzes && dbQuizzes.length > 0) {
-        let filtered: QuizWithQuestions[] = dbQuizzes.map((q) => ({
+        let filtered: QuizWithQuestions[] = dbQuizzes.map((q) => {
+          const raw = q as typeof q & {
+            questions?: Array<{
+              id: string;
+              textEn: string;
+              textHi: string | null;
+              options: unknown;
+              correctIndex: number;
+              marks: number;
+              explanation: string | null;
+            }>;
+            _count?: { questions?: number };
+          };
+          const qList = Array.isArray(raw.questions) ? raw.questions : [];
+          const qCount =
+            typeof raw._count?.questions === "number"
+              ? raw._count.questions
+              : qList.length;
+          return {
           id: q.id,
           titleEn: q.titleEn,
           titleHi: q.titleHi || "",
@@ -302,9 +323,9 @@ export async function getQuizzes(params: QuizFilterParams = {}): Promise<QuizWit
           subject: q.subject,
           language: q.language as "EN" | "HI" | "BOTH",
           durationMinutes: q.durationMinutes,
-          totalQuestions: q.questions?.length || 20,
+          totalQuestions: qCount || 20,
           passingPercent: q.passingPercent,
-          maxMarks: q.maxMarks ?? (q.questions?.reduce((acc, item) => acc + (item.marks || 1), 0) || 20),
+          maxMarks: q.maxMarks ?? (qList.length > 0 ? qList.reduce((acc, item) => acc + (item.marks || 1), 0) : qCount || 20),
           negativeMarking: q.negativeMarking,
           negativeMarksPerWrong: q.negativeMarksPerWrong,
           certificateEnabled: q.certificateEnabled,
@@ -320,7 +341,7 @@ export async function getQuizzes(params: QuizFilterParams = {}): Promise<QuizWit
           orgId: q.orgId,
           organizationName: q.organization?.name || null,
           createdAt: q.createdAt.toISOString(),
-          questions: (q.questions || []).map((quest) => ({
+          questions: qList.map((quest) => ({
             id: quest.id,
             textEn: quest.textEn,
             textHi: quest.textHi || "",
@@ -329,7 +350,8 @@ export async function getQuizzes(params: QuizFilterParams = {}): Promise<QuizWit
             marks: quest.marks,
             explanation: quest.explanation || "",
           })),
-        }));
+        };
+        });
 
         if (params.search) {
           const query = params.search.toLowerCase();

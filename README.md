@@ -1,57 +1,67 @@
-# 🎓 Quizzy Learning Platform (`QuizzyLearn.com`)
+# 🎓 Quiz Mania (`QuizMania`) — Multi-Role Examination & Learning Platform
 
-> A modern, full-stack learning, competitive examination, and credential verification platform combining the best of **Udemy**, **Quizizz**, and **Unstop**.
+> A modern, production-ready **multi-role quiz, assessment, and analytics platform** built for **Students**, **Teachers / Institutes**, and **Platform Administrators**—featuring live timed examinations, Unlisted/Draft publishing workflows, real-time approval notifications, and interactive analytics.
 
 [![Next.js](https://img.shields.io/badge/Next.js-14.2-black?logo=next.js)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue?logo=typescript)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-3.4-38B2AC?logo=tailwind-css)](https://tailwindcss.com/)
 [![Prisma](https://img.shields.io/badge/Prisma-ORM-2D3748?logo=prisma)](https://www.prisma.io/)
-[![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3ECF8E?logo=supabase)](https://supabase.com/)
+[![Supabase](https://img.shields.io/badge/Supabase-Auth%20%26%20PostgreSQL-3ECF8E?logo=supabase)](https://supabase.com/)
+
+---
+
+## 💡 Idea & Project Objective
+
+**Quiz Mania** bridges the gap between competitive exam practice and institutional assessment management. Instead of fragmented quiz tools, it provides one unified, bilingual (**English & Hindi**), dark/light-themed platform where:
+
+1. **Students (`LEARNER`)** discover scheduled or live quizzes, practice with real-time countdowns and negative marking support, review detailed question-by-question explanations, and track personal performance across 6 KPIs and interactive charts.
+2. **Teachers & Institutes (`CREATOR`)** create assessments (up to 30 MCQs), save them as **Unlisted / Draft** or publish them for Admin review, monitor student participation in real time, receive instant **Admin approval/rejection notifications**, and export reports in **CSV, JSON, or Print/PDF**.
+3. **Platform Admins (`SUPER_ADMIN`)** govern platform quality with quiz & institute moderation, student/teacher management, feedback review, and **10 live platform-wide analytics charts**—with instant cross-tab recalculation upon approval or rejection.
+
+---
+
+## 👥 Role-Based Architecture (3 Consolidated Roles)
+
+| Role | DB Enum | Access & Capabilities |
+|---|---|---|
+| **Student** | `LEARNER` | Default public signup (Email/Password & Google SSO). Attempts quizzes, views results & explanations, tracks personal dashboard (`/dashboard`). |
+| **Teacher / Institute** | `CREATOR` | Selected via *"Register as an Organization / Institute"* on `/signup`. Creates/edits quizzes (`/create-quiz`), manages Unlisted/Draft vs Published status, views student attempt & quiz-wise summary reports, receives Admin review notifications, and exports CSV/JSON/PDF. |
+| **Admin** | `SUPER_ADMIN` | Assigned only via trusted DB/allowlist process (never public signup). Approves/rejects quizzes (with reason) and institutes, suspends/activates users, deletes/unlists quizzes, reviews feedbacks, and monitors platform-wide charts (`/admin`). |
 
 ---
 
 ## 🌟 Core Features
 
-- **🏛️ Homepage & Marketplace**:
-  - Live partner offers with **Vijay Classes** test series showcase.
-  - Subject grouping (13 standard quizzes: Biology, Chemistry, GK, Current Affairs, Geography, History, Polity, World Map).
-  - Search, language filter (English / Hindi / Both), Oldest/Newest sorting, and partner-only filter.
-  - Testimonial carousel and floating interactive feedback modal with verbal ratings and category tags.
+- **🏠 Interactive Landing Page (`/`) & Marketplace (`/marketplace`)**:
+  - Compact 3D **Live Assessment Simulation** card with multi-question practice, streak counter, XP, and instant feedback.
+  - Subject discovery (Politics, Chemistry, Astronomy, Computer Science, Solar System, Biology, GK, Current Affairs, Geography, History, World Map).
+  - Search, language filter (`EN` / `HI` / `BOTH`), sorting, and **live ticking countdown timers** (`Starts in DDd HHh MMm SSs`) on upcoming quiz cards.
 
-- **⏱️ Timed Quiz Engine (`/quiz/[id]`)**:
-  - Top bar countdown timer MM:SS with critical warning (<2 min).
-  - "Before you begin" exam rules guidance box.
-  - Responsive question navigation (Previous, Next, Mark for review, Clear answer, Submit).
-  - Right-hand color-coded Question Palette (Answered green, Not answered grey, Marked orange, Not visited white).
-  - Auto-submission on timer expiration and LocalStorage state recovery upon refresh.
-  - Anti-cheat prevention: right-click and copy-paste-cut disabled.
+- **⏱️ Timed Examination Engine (`/quiz/[id]`)**:
+  - Live `MM:SS` countdown timer with critical `<2 min` warning, auto-submit on expiry, and LocalStorage recovery.
+  - Color-coded Question Palette (Answered, Not Answered, Marked for Review, Not Visited) + anti-cheat copy/context-menu protection.
+  - Backend-enforced scoring with optional negative marking and duplicate-submission protection.
 
-- **📊 Comprehensive Results & Review (`/result/[attemptId]`)**:
-  - Score breakdown circle, accuracy percentage, time spent, and pass/fail badge.
-  - Complete question-by-question review with user answer, correct answer, and detailed explanations.
+- **📊 Role-Aware Dashboards (`/dashboard` & `/admin`)**:
+  - **Student Dashboard**: 6 stat cards (Attempted, Passed, Failed, Avg Score, Highest Score, Available Quizzes) + 3 interactive charts + attempt history.
+  - **Teacher / Institute Dashboard**: 8 stat cards, **Unlisted / Drafts** & **Publish Now / Move to Unlisted** 1-click toggles, **Admin Review Notifications** banner, **Student Attempt Reports** & **Quiz-Wise Summary Reports** (CSV, JSON, Print/PDF), and **8 interactive charts** (including Pie, Bar, Line, and Doughnut).
+  - **Admin Console (`/admin`)**: 8 platform KPIs, Quizzes & Approvals (with Unlisted/Draft filter, Publish/Unlist, Approve/Reject with reason, Delete), Students & Teachers tabs with embedded Bar & Pie charts, Institutes management, Feedbacks tab, CSV/JSON/Print export, and **10 platform-wide charts**.
+  - **Live Cross-Tab Sync**: Approving/rejecting a quiz immediately invalidates caches (`revalidatePath` + `no-store`) and broadcasts updates via `BroadcastChannel` so Admin, Teacher, and Student views stay in sync.
 
-- **📜 Verifiable Credentials (`/certificate/[id]` & `/verify/[code]`)**:
-  - Udemy-style A4 landscape certificate with gold ornate border, official seal, and digital signature.
-  - Vector PDF generation and download via `@react-pdf/renderer`.
-  - Dynamic QR Code linking directly to `/verify/[code]` on `QuizzyLearn.com`.
-  - Standalone credential verification portal at `/verify`.
-
-- **🏢 Organization & Admin System (`/organization` & `/admin`)**:
-  - Organization registration portal with pending approval workflow.
-  - Organization management dashboard (invite members by email, manage quizzes, promotions).
-  - Super Admin panel with role-based access control (403 for unauthorized users) to approve/reject organizations, moderate quizzes, and inspect user feedbacks.
+- **🔐 Authentication & Security**:
+  - **Supabase Auth** (Email/Password with email verification, **Google OAuth SSO**, and **Forgot/Reset Password** at `/reset-password`) + signed HMAC-SHA256 `qm-session` cookies + Edge middleware protection.
+  - **PostgreSQL Row-Level Security (RLS)** policies enforced across all tables (`users`, `organizations`, `quizzes`, `questions`, `attempts`, `certificates`, `feedbacks`).
 
 ---
 
 ## 🛠️ Tech Stack
 
 - **Framework**: [Next.js 14](https://nextjs.org/) (App Router, Server & Client Components)
-- **Language**: [TypeScript](https://www.typescriptlang.org/) (Strict typing)
-- **Styling**: [Tailwind CSS](https://tailwindcss.com/) + [shadcn/ui](https://ui.shadcn.com/)
-- **Database & ORM**: [Prisma ORM](https://www.prisma.io/) with [PostgreSQL (Supabase)](https://supabase.com/)
-- **Authentication**: [Supabase Auth](https://supabase.com/auth) + Role-Based Access Control
-- **PDF Generation**: [@react-pdf/renderer](https://react-pdf.org/)
-- **QR Engine**: [qrcode.react](https://github.com/zpao/qrcode.react)
+- **Language**: [TypeScript](https://www.typescriptlang.org/)
+- **Styling**: [Tailwind CSS](https://tailwindcss.com/) + [Lucide Icons](https://lucide.dev/)
+- **Charts**: [Recharts](https://recharts.org/)
+- **Database & ORM**: [Prisma ORM](https://www.prisma.io/) + [PostgreSQL (Supabase)](https://supabase.com/)
+- **Authentication**: [Supabase Auth](https://supabase.com/auth) (`@supabase/ssr`) + Role-Based Access Control
 
 ---
 
@@ -59,21 +69,17 @@
 
 ### 1. Prerequisites
 - Node.js 18.17+ or 20.x
-- npm or yarn
+- npm
 
 ### 2. Clone and Install Dependencies
 ```bash
-git clone https://github.com/your-username/quizzy-learning-app.git
-cd quizzy-learning-app
+git clone https://github.com/vijayypandit/quizzy-learn.git
+cd quizzy-learn
 npm install
 ```
 
 ### 3. Setup Environment Variables
-Copy `.env.example` to `.env`:
-```bash
-cp .env.example .env
-```
-Fill in your Supabase project credentials and PostgreSQL database connection strings:
+Copy `.env.example` to `.env` and fill in your Supabase & PostgreSQL credentials:
 ```env
 NEXT_PUBLIC_SUPABASE_URL="https://your-project.supabase.co"
 NEXT_PUBLIC_SUPABASE_ANON_KEY="your-anon-key"
@@ -87,13 +93,10 @@ NEXTAUTH_URL="http://localhost:3000"
 ```
 
 ### 4. Database Migrations & Seeding
-Push the schema to your database and seed initial test data (Vijay Classes partner + 13 standard quizzes):
 ```bash
-# Push schema migrations
+npx prisma generate
 npx prisma db push
-
-# Seed initial organization and quizzes
-node prisma/seed.mjs
+node scripts/apply-migration-and-seed.js
 ```
 
 ### 5. Start Development Server
@@ -104,66 +107,21 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ---
 
-## 🧪 Running Tests & Regression Suite
+## 🧪 Running Tests & Verification
 
-Run the full end-to-end automated regression test suite covering Phase 1 through Phase 5 (30 comprehensive test cases):
 ```bash
-# Run full automated regression suite
+# TypeScript check
+npx tsc --noEmit
+
+# Multi-role RBAC, approval & analytics suite (17 assertions)
+node scripts/test-multi-role.mjs
+
+# End-to-end regression suite (30 assertions)
 node scripts/test-phase5.mjs
-```
 
-Run production build check (0 errors required):
-```bash
+# Production build check
 npm run build
 ```
-
----
-
-## 🚢 Production Deployment to Vercel
-
-Follow the step-by-step checklist below to deploy Quizzy to production on Vercel:
-
-### Step 1: Push Repository to GitHub
-Ensure all changes are committed and pushed to your remote repository:
-```bash
-git add .
-git commit -m "feat: complete Phase 6 deployment and final QA"
-git push origin main
-```
-
-### Step 2: Import Project in Vercel
-1. Log in to [Vercel Dashboard](https://vercel.com/).
-2. Click **"Add New..."** > **"Project"**.
-3. Import your `quizzy-learning-app` GitHub repository.
-4. Select **Next.js** as Framework Preset.
-
-### Step 3: Configure Environment Variables in Vercel
-Add the following environment variables under **Project Settings > Environment Variables**:
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY`
-- `DATABASE_URL` (use your Supabase transaction pooler URI with pgbouncer)
-- `DIRECT_URL` (use direct Supabase PostgreSQL connection URI)
-- `NEXTAUTH_SECRET` (generate with `openssl rand -base64 32`)
-- `NEXTAUTH_URL` (e.g. `https://quizzylearn.com`)
-
-### Step 4: Run Production Database Migration
-Run migration against the production Supabase database:
-```bash
-npx prisma db push
-node prisma/seed.mjs
-```
-
-### Step 5: Deploy & Smoke Test Production URL
-Once Vercel finishes the build:
-1. **Home (`/`)**: Verify Hero, Live partner offers, Learning Partners, and Feedback Carousel.
-2. **Marketplace (`/marketplace`)**: Verify search, language toggle, and 13 quizzes.
-3. **Take Quiz (`/quiz/[id]`)**: Verify timer countdown, radio cards, question palette, and auto-submit.
-4. **Results (`/result/[attemptId]`)**: Verify score circle, pass/fail badge, and review list.
-5. **Certificate (`/certificate/[id]`)**: Verify Udemy-style certificate, QR code, and PDF download.
-6. **Verification (`/verify/[code]`)**: Test QR link / manual verification for `VALID` and fake code for `INVALID`.
-7. **Organization (`/organization/register` & `/organization/dashboard`)**: Verify member invite and partner quizzes.
-8. **Admin (`/admin`)**: Verify approval controls and non-admin 403 protection.
 
 ---
 

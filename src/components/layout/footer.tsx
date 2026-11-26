@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { Mail } from "lucide-react";
 import { useLanguage } from "@/context/language-context";
 
 export function Footer() {
@@ -77,10 +78,10 @@ export function Footer() {
                 {t("Register Organization", "संगठन पंजीकरण")}
               </Link>
               <Link
-                href="/organization/dashboard"
+                href="/dashboard"
                 className="text-sm text-[#475569] dark:text-[#A1A1AA] hover:text-[#2563EB] dark:hover:text-[#FAFAFA] transition-colors"
               >
-                {t("Organization Dashboard", "संगठन डैशबोर्ड")}
+                {t("Teacher / Student Dashboard", "शिक्षक / छात्र डैशबोर्ड")}
               </Link>
               <Link
                 href="/admin"
@@ -91,12 +92,19 @@ export function Footer() {
             </nav>
           </div>
 
-          {/* Legal */}
+          {/* Legal & Support */}
           <div className="space-y-3">
             <h4 className="text-sm font-semibold text-[#0F2A5C] dark:text-[#FAFAFA]">
-              {t("Legal", "कानूनी")}
+              {t("Support & Legal", "सहायता एवं कानूनी")}
             </h4>
             <nav className="flex flex-col gap-2">
+              <a
+                href="mailto:support@quizmania.com"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-[#2563EB] dark:text-blue-400 hover:underline"
+              >
+                <Mail className="h-3.5 w-3.5 shrink-0" />
+                <span>support@quizmania.com</span>
+              </a>
               <span className="text-sm text-[#475569] dark:text-[#A1A1AA]">
                 {t("Privacy Policy", "गोपनीयता नीति")}
               </span>

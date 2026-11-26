@@ -56,15 +56,17 @@ export async function getAuthenticatedUser(
   // Enrich with authoritative DB role & orgId if DB is reachable
   if (isDbAvailable()) {
     try {
-      const dbUser = await prisma.user.findFirst({
-        where: {
-          OR: [
-            { id: sessionUser.id },
-            ...(sessionUser.email ? [{ email: sessionUser.email.toLowerCase() }] : []),
-          ],
-        },
-        select: { id: true, role: true, orgId: true, name: true, status: true },
-      });
+      const dbUser =
+        (await prisma.user.findUnique({
+          where: { id: sessionUser.id },
+          select: { id: true, role: true, orgId: true, name: true, status: true },
+        })) ||
+        (sessionUser.email
+          ? await prisma.user.findUnique({
+              where: { email: sessionUser.email.toLowerCase() },
+              select: { id: true, role: true, orgId: true, name: true, status: true },
+            })
+          : null);
       if (dbUser) {
         if (dbUser.status === "SUSPENDED") return null;
         return {

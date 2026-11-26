@@ -22,7 +22,7 @@ function monthDayLabel(iso: string): string {
 }
 
 export async function getStudentDashboardData(userId: string) {
-  const approvedQuizzes = await getQuizzes({ includeDrafts: false });
+  const approvedQuizzes = await getQuizzes({ includeDrafts: false, summaryOnly: true });
 
   // Load user's attempts from DB (or memory fallback)
   let userAttempts = Array.from(globalStore.attemptsStore!.values()).filter(
@@ -191,7 +191,17 @@ export async function getTeacherDashboardData(userId: string, role: string, orgI
     try {
       const dbAttempts = await prisma.attempt.findMany({
         where: { quizId: { in: Array.from(myQuizIds) } },
-        include: {
+        select: {
+          id: true,
+          userId: true,
+          quizId: true,
+          score: true,
+          total: true,
+          percentage: true,
+          passed: true,
+          timeSpentSeconds: true,
+          startedAt: true,
+          finishedAt: true,
           user: { select: { id: true, name: true, email: true } },
           quiz: { select: { titleEn: true, titleHi: true, subject: true, passingPercent: true } },
         },
@@ -200,7 +210,6 @@ export async function getTeacherDashboardData(userId: string, role: string, orgI
       if (dbAttempts.length > 0) {
         attempts = dbAttempts.map((a) => {
           usersMap.set(a.user.id, { name: a.user.name, email: a.user.email });
-          const ans = (a.answers as unknown as Array<{ isCorrect: boolean; selectedIndex: number | null }>) || [];
           return {
             id: a.id,
             userId: a.userId,
@@ -213,9 +222,9 @@ export async function getTeacherDashboardData(userId: string, role: string, orgI
             total: a.total,
             percentage: a.percentage,
             passed: a.passed,
-            correctCount: ans.filter((x) => x.isCorrect).length,
-            wrongCount: ans.filter((x) => !x.isCorrect && x.selectedIndex !== null).length,
-            skippedCount: ans.filter((x) => x.selectedIndex === null).length,
+            correctCount: 0,
+            wrongCount: 0,
+            skippedCount: 0,
             timeSpentSeconds: a.timeSpentSeconds || 0,
             answers: [],
             startedAt: a.startedAt.toISOString(),
@@ -350,7 +359,7 @@ export async function getTeacherDashboardData(userId: string, role: string, orgI
 }
 
 export async function getAdminDashboardData() {
-  const allQuizzes = await getQuizzes({ includeDrafts: true, includeAllApprovals: true });
+  const allQuizzes = await getQuizzes({ includeDrafts: true, includeAllApprovals: true, summaryOnly: true });
   let users = (globalStore.usersStore || []).map((u) => ({
     id: u.id,
     name: u.name,
@@ -367,13 +376,28 @@ export async function getAdminDashboardData() {
   if (isDbAvailable()) {
     try {
       const [dbUsers, dbOrgs, dbAttempts] = await Promise.all([
-        prisma.user.findMany({ orderBy: { createdAt: "desc" } }),
+        prisma.user.findMany({
+          select: { id: true, name: true, email: true, role: true, status: true, orgId: true, createdAt: true },
+          orderBy: { createdAt: "desc" },
+        }),
         prisma.organization.findMany({
-          include: { _count: { select: { quizzes: true, members: true } } },
+          select: { id: true, name: true, slug: true, logo: true, description: true, purpose: true, status: true, createdById: true, createdAt: true },
           orderBy: { createdAt: "desc" },
         }),
         prisma.attempt.findMany({
-          include: { quiz: { select: { titleEn: true } } },
+          select: {
+            id: true,
+            userId: true,
+            quizId: true,
+            score: true,
+            total: true,
+            percentage: true,
+            passed: true,
+            timeSpentSeconds: true,
+            startedAt: true,
+            finishedAt: true,
+            quiz: { select: { titleEn: true } },
+          },
           orderBy: { finishedAt: "desc" },
         }),
       ]);

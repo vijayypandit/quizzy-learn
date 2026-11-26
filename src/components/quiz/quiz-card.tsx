@@ -174,7 +174,7 @@ export function QuizCard({ quiz }: QuizCardProps) {
   };
 
   return (
-    <Card className={`relative overflow-hidden flex flex-col justify-between border-l-4 ${theme.border} border-t border-r border-b border-[#FED7AA]/70 dark:border-[#27272A] bg-white dark:bg-[#121215] shadow-[0_10px_30px_-5px_rgba(249,115,22,0.14),0_4px_12px_-4px_rgba(249,115,22,0.09)] hover:shadow-[0_24px_45px_-6px_rgba(249,115,22,0.28),0_12px_24px_-6px_rgba(249,115,22,0.18)] dark:shadow-[0_10px_30px_-5px_rgba(249,115,22,0.10),0_4px_12px_rgba(0,0,0,0.7)] dark:hover:shadow-[0_24px_45px_-6px_rgba(249,115,22,0.25),0_12px_24px_rgba(0,0,0,0.85)] hover:-translate-y-2 hover:scale-[1.02] hover:border-[#FB923C] dark:hover:border-[#F97316]/70 transition-all duration-300 ease-out rounded-2xl group`}>
+    <Card className={`relative overflow-hidden flex flex-col justify-between border-l-4 ${theme.border} border-t border-r border-b border-[#FED7AA]/45 dark:border-[#27272A] bg-white dark:bg-[#121215] shadow-[0_8px_22px_-6px_rgba(249,115,22,0.08),0_3px_10px_-4px_rgba(249,115,22,0.05)] hover:shadow-[0_18px_36px_-8px_rgba(249,115,22,0.16),0_8px_18px_-6px_rgba(249,115,22,0.10)] dark:shadow-[0_10px_30px_-5px_rgba(249,115,22,0.08),0_4px_12px_rgba(0,0,0,0.7)] dark:hover:shadow-[0_24px_45px_-6px_rgba(249,115,22,0.16),0_12px_24px_rgba(0,0,0,0.85)] hover:-translate-y-1.5 hover:scale-[1.015] hover:border-[#FB923C]/60 dark:hover:border-[#F97316]/50 transition-all duration-300 ease-out rounded-2xl group`}>
       {/* Challenge Gold Diagonal Ribbon */}
       {quiz.isChallenge && (
         <div className="absolute top-0 right-0 w-28 h-28 overflow-hidden pointer-events-none z-10">
@@ -392,7 +392,7 @@ export function QuizRowItem({ quiz }: { quiz: QuizCardData }) {
   };
 
   return (
-    <div className={`p-4 rounded-xl border border-[#FED7AA]/60 dark:border-[#27272A] bg-white dark:bg-[#121215] flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-300 hover:-translate-y-1 shadow-[0_6px_18px_-3px_rgba(249,115,22,0.10)] hover:shadow-[0_14px_28px_-5px_rgba(249,115,22,0.22)] hover:border-[#FB923C]/70 border-l-4 ${theme.border}`}>
+    <div className={`p-4 rounded-xl border border-[#FED7AA]/40 dark:border-[#27272A] bg-white dark:bg-[#121215] flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-300 hover:-translate-y-1 shadow-[0_6px_16px_-4px_rgba(249,115,22,0.06)] hover:shadow-[0_12px_24px_-5px_rgba(249,115,22,0.13)] hover:border-[#FB923C]/50 border-l-4 ${theme.border}`}>
       {/* Left: Info */}
       <div className="flex-1 space-y-1.5 min-w-0">
         <div className="flex flex-wrap items-center gap-2">

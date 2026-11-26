@@ -101,7 +101,7 @@ export function AnimatedQuizCard() {
   };
 
   return (
-    <div className="relative w-full max-w-[460px] mx-auto rounded-2xl overflow-hidden border border-[#FED7AA]/90 border-b-[6px] border-b-[#FB923C]/60 dark:border-[#27272A] dark:border-b-[#F97316]/50 bg-white dark:bg-[#121214] shadow-[10px_12px_0_rgba(254,215,170,0.65),18px_22px_24px_-12px_rgba(249,115,22,0.28)] dark:shadow-[10px_12px_0_rgba(39,39,42,0.95),18px_22px_24px_-12px_rgba(0,0,0,0.85)] hover:shadow-[14px_16px_0_rgba(254,215,170,0.75),24px_28px_28px_-12px_rgba(249,115,22,0.34)] dark:hover:shadow-[14px_16px_0_rgba(39,39,42,1),24px_28px_28px_-12px_rgba(0,0,0,0.9)] hover:-translate-y-2 hover:rotate-[0.35deg] transition-all duration-300 ease-out [transform-style:preserve-3d]">
+    <div className="relative w-full max-w-[460px] mx-auto rounded-2xl overflow-hidden border border-[#FED7AA]/55 border-b-4 border-b-[#FB923C]/40 dark:border-[#27272A] dark:border-b-[#F97316]/40 bg-white dark:bg-[#121214] shadow-[8px_10px_0_rgba(254,215,170,0.35),14px_18px_24px_-12px_rgba(249,115,22,0.16)] dark:shadow-[8px_10px_0_rgba(39,39,42,0.95),14px_18px_24px_-12px_rgba(0,0,0,0.85)] hover:shadow-[10px_12px_0_rgba(254,215,170,0.45),18px_22px_26px_-12px_rgba(249,115,22,0.22)] dark:hover:shadow-[10px_12px_0_rgba(39,39,42,1),18px_22px_26px_-12px_rgba(0,0,0,0.9)] hover:-translate-y-1.5 hover:rotate-[0.25deg] transition-all duration-300 ease-out [transform-style:preserve-3d]">
       {/* Top dual-brand decorative gradient ribbon */}
       <div className="h-1.5 w-full bg-gradient-to-r from-[#2563EB] via-[#3B82F6] to-[#F97316]" />
 

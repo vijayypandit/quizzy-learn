@@ -27,6 +27,7 @@ export async function GET(request: NextRequest) {
       creatorId,
       includeDrafts,
       includeAllApprovals,
+      summaryOnly: true,
     });
 
     logger.info("API:Quizzes", `Retrieved ${quizzes.length} quizzes successfully`);

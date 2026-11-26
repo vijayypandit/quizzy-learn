@@ -228,7 +228,7 @@ export default function HomePage() {
 
       {/* 2. PARTNER SPOTLIGHT CARD (HOVER ZOOM + SHADOW) */}
       <section className="mx-auto max-w-[1120px] px-4 sm:px-6 pb-12">
-        <div className="w-full rounded-2xl border border-[#FED7AA]/70 dark:border-[#27272A] bg-white dark:bg-[#121214] p-6 shadow-[0_10px_30px_-5px_rgba(249,115,22,0.15),0_4px_12px_-4px_rgba(249,115,22,0.08)] hover:shadow-[0_24px_45px_-6px_rgba(249,115,22,0.28),0_10px_20px_-4px_rgba(249,115,22,0.15)] dark:shadow-[0_10px_30px_-5px_rgba(249,115,22,0.08),0_4px_12px_rgba(0,0,0,0.7)] dark:hover:shadow-[0_24px_45px_-6px_rgba(249,115,22,0.22),0_10px_20px_rgba(0,0,0,0.85)] hover:-translate-y-1.5 hover:scale-[1.01] hover:border-[#F97316]/60 transition-all duration-300 relative overflow-hidden group">
+        <div className="w-full rounded-2xl border border-[#FED7AA]/45 dark:border-[#27272A] bg-white dark:bg-[#121214] p-6 shadow-[0_8px_22px_-6px_rgba(249,115,22,0.08),0_3px_10px_-4px_rgba(249,115,22,0.04)] hover:shadow-[0_18px_36px_-6px_rgba(249,115,22,0.15),0_8px_16px_-4px_rgba(249,115,22,0.09)] dark:shadow-[0_10px_30px_-5px_rgba(249,115,22,0.06),0_4px_12px_rgba(0,0,0,0.7)] dark:hover:shadow-[0_24px_45px_-6px_rgba(249,115,22,0.15),0_10px_20px_rgba(0,0,0,0.85)] hover:-translate-y-1.5 hover:scale-[1.01] hover:border-[#F97316]/40 transition-all duration-300 relative overflow-hidden group">
           <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#2563EB] via-[#3B82F6] to-[#F97316]" />
 
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pt-2">
