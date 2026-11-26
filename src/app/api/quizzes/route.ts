@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getQuizzes, createQuiz } from "@/lib/data/db";
 import { QuizCreateSchema } from "@/lib/validations/quiz";
+import { getAuthenticatedUser } from "@/lib/auth/server-user";
 import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
@@ -15,14 +16,7 @@ export async function GET(request: NextRequest) {
     const partnerOnly = searchParams.get("partner") === "true";
     const creatorId = searchParams.get("creatorId") || undefined;
     const includeDrafts = searchParams.get("includeDrafts") === "true";
-
-    logger.info("API:Quizzes", "GET /api/quizzes query received", {
-      search,
-      subject,
-      language,
-      sort,
-      partnerOnly,
-    });
+    const includeAllApprovals = searchParams.get("includeAllApprovals") === "true";
 
     const quizzes = await getQuizzes({
       search,
@@ -32,6 +26,7 @@ export async function GET(request: NextRequest) {
       partnerOnly,
       creatorId,
       includeDrafts,
+      includeAllApprovals,
     });
 
     logger.info("API:Quizzes", `Retrieved ${quizzes.length} quizzes successfully`);
@@ -47,9 +42,17 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const user = await getAuthenticatedUser(request);
+    if (user && user.role === "LEARNER") {
+      return NextResponse.json(
+        { error: "Forbidden: Students cannot create quizzes." },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json();
 
-    // Validate with Zod (enforces title required, min 1 question, each question has 1 correct answer)
+    // Validate with Zod (enforces title required, min 1 / max 30 questions, each question has 1 correct answer)
     const validationResult = QuizCreateSchema.safeParse(body);
     if (!validationResult.success) {
       logger.warn("API:Quizzes", "Validation failed for new quiz", validationResult.error.format());
@@ -62,8 +65,26 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const quiz = await createQuiz(validationResult.data);
-    logger.info("API:Quizzes", "New quiz created successfully", { quizId: quiz.id, title: quiz.titleEn });
+    // Teachers cannot self-approve quizzes; Admins can publish directly as APPROVED
+    const isTeacher = user && user.role === "CREATOR";
+    const approvalStatus = isTeacher
+      ? "PENDING_APPROVAL"
+      : validationResult.data.approvalStatus || "APPROVED";
+
+    const quiz = await createQuiz(
+      {
+        ...validationResult.data,
+        approvalStatus,
+        orgId: user?.orgId ?? (validationResult.data.isPartner ? "org-vijay-classes-001" : null),
+      },
+      user?.id || "creator-admin-001"
+    );
+
+    logger.info("API:Quizzes", "New quiz created successfully", {
+      quizId: quiz.id,
+      title: quiz.titleEn,
+      approvalStatus: quiz.approvalStatus,
+    });
     return NextResponse.json({ quiz }, { status: 201 });
   } catch (error) {
     logger.error("API:Quizzes", "Error creating quiz", error);

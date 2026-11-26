@@ -1,18 +1,26 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import {
+  isSupabaseConfigured,
+  SESSION_COOKIE_NAME,
+  verifySessionToken,
+} from "@/lib/auth/session";
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
   });
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://placeholder.supabase.co";
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "placeholder-key";
+  // 1. Check built-in signed session cookie first (works in local & hybrid mode)
+  const localToken = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+  let user: { id: string; role?: string } | null = await verifySessionToken(localToken);
 
-  const supabase = createServerClient(
-    supabaseUrl,
-    supabaseKey,
-    {
+  // 2. If real Supabase is configured and no local session, verify Supabase auth cookie
+  if (!user && isSupabaseConfigured()) {
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+    const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+
+    const supabase = createServerClient(supabaseUrl, supabaseKey, {
       cookies: {
         getAll() {
           return request.cookies.getAll();
@@ -29,24 +37,25 @@ export async function updateSession(request: NextRequest) {
           );
         },
       },
-    }
-  );
+    });
 
-  let user = null;
-  try {
-    // Only attempt to check auth if cookies exist
-    const hasAuthCookie = request.cookies
-      .getAll()
-      .some((c) => c.name.startsWith("sb-") && c.name.endsWith("-auth-token"));
+    try {
+      const hasAuthCookie = request.cookies
+        .getAll()
+        .some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
 
-    if (hasAuthCookie) {
-      const { data, error } = await supabase.auth.getUser();
-      if (!error && data?.user) {
-        user = data.user;
+      if (hasAuthCookie) {
+        const { data, error } = await supabase.auth.getUser();
+        if (!error && data?.user) {
+          user = {
+            id: data.user.id,
+            role: (data.user.user_metadata?.role as string) || "LEARNER",
+          };
+        }
       }
+    } catch {
+      user = null;
     }
-  } catch {
-    user = null;
   }
 
   // Protected routes - redirect to login if not authenticated
@@ -66,6 +75,20 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("redirectTo", request.nextUrl.pathname);
+    return NextResponse.redirect(url);
+  }
+
+  // Enforce Student (LEARNER) permission boundaries:
+  // Students cannot access Teacher/Admin quiz creation or organization management routes
+  const teacherAdminOnlyPaths = ["/create-quiz", "/organization", "/org/"];
+  const isTeacherAdminRoute = teacherAdminOnlyPaths.some((path) =>
+    request.nextUrl.pathname.startsWith(path)
+  );
+
+  if (user && user.role === "LEARNER" && isTeacherAdminRoute) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/dashboard";
+    url.searchParams.set("access", "denied");
     return NextResponse.redirect(url);
   }
 

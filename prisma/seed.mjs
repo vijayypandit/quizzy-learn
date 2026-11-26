@@ -7,13 +7,13 @@ async function main() {
 
   // 1. Ensure Creator user exists
   const creator = await prisma.user.upsert({
-    where: { email: "admin@quizzylearn.com" },
+    where: { id: "creator-admin-001" },
     update: {},
     create: {
       id: "creator-admin-001",
-      name: "Quizzy Administrator",
-      email: "admin@quizzylearn.com",
-      role: "SUPER_ADMIN",
+      name: "Quiz Mania Educator",
+      email: "educator@quizmania.com",
+      role: "CREATOR",
       language: "en",
     },
   });

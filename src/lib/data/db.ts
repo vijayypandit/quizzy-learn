@@ -17,9 +17,20 @@ export interface QuizFilterParams {
   isChallenge?: boolean;
   creatorId?: string;
   includeDrafts?: boolean;
+  includeAllApprovals?: boolean;
+  approvalStatus?: "PENDING_APPROVAL" | "APPROVED" | "REJECTED";
 }
 
 export interface QuizWithQuestions extends SeedQuiz {
+  instructions?: string;
+  negativeMarking?: boolean;
+  negativeMarksPerWrong?: number;
+  certificateEnabled?: boolean;
+  approvalStatus?: "PENDING_APPROVAL" | "APPROVED" | "REJECTED";
+  rejectionReason?: string | null;
+  maxMarks?: number;
+  creatorName?: string;
+  organizationName?: string | null;
   questions: QuestionFormValues[];
 }
 
@@ -87,6 +98,7 @@ export interface OrganizationRecord {
   slug: string;
   logo: string | null;
   description: string;
+  purpose?: string;
   email?: string;
   status: "APPROVED" | "PENDING" | "REJECTED";
   createdById: string;
@@ -124,7 +136,7 @@ if (!globalStore.organizationsStore) {
 if (!globalStore.usersStore) {
   globalStore.usersStore = [
     { id: "user-super-1", name: "System Admin", email: "admin@quizmania.com", role: "SUPER_ADMIN", createdAt: "2026-11-01T00:00:00.000Z" },
-    { id: "user-creator-1", name: "Vijay Classes Faculty", email: "faculty@vijayclasses.com", role: "ORG_ADMIN", createdAt: "2026-11-10T00:00:00.000Z" },
+    { id: "user-creator-1", name: "Vijay Classes Faculty", email: "faculty@vijayclasses.com", role: "CREATOR", createdAt: "2026-11-10T00:00:00.000Z" },
     { id: "user-learner-1", name: "Rahul Sharma", email: "rahul@example.com", role: "LEARNER", createdAt: "2026-11-15T00:00:00.000Z" },
     { id: "user-learner-2", name: "Priya Patel", email: "priya@example.com", role: "LEARNER", createdAt: "2026-11-16T00:00:00.000Z" },
   ];
@@ -132,6 +144,81 @@ if (!globalStore.usersStore) {
 
 if (!globalStore.attemptsStore) {
   globalStore.attemptsStore = new Map<string, AttemptRecord>();
+  globalStore.attemptsStore.set("attempt-demo-1", {
+    id: "attempt-demo-1",
+    userId: "user-learner-1",
+    quizId: "quiz-world-map",
+    quizTitleEn: "World Map (Global Geography)",
+    quizTitleHi: "विश्व मानचित्र (वैश्विक भूगोल)",
+    subject: "World Map",
+    passingPercent: 50,
+    score: 2,
+    total: 3,
+    percentage: 67,
+    passed: true,
+    correctCount: 2,
+    wrongCount: 1,
+    skippedCount: 0,
+    timeSpentSeconds: 185,
+    startedAt: "2026-11-22T10:00:00.000Z",
+    finishedAt: "2026-11-22T10:03:05.000Z",
+    answers: [
+      {
+        questionId: "q-wm-1",
+        questionTextEn: "Which ocean is the largest and deepest on Earth?",
+        questionTextHi: "पृथ्वी पर सबसे बड़ा और सबसे गहरा महासागर कौन सा है?",
+        options: [
+          { textEn: "Atlantic Ocean", textHi: "अटलांटिक महासागर" },
+          { textEn: "Pacific Ocean", textHi: "प्रशांत महासागर" },
+          { textEn: "Indian Ocean", textHi: "हिंद महासागर" },
+          { textEn: "Arctic Ocean", textHi: "आर्कटिक महासागर" },
+        ],
+        selectedIndex: 1,
+        selectedOptionText: "Pacific Ocean",
+        correctIndex: 1,
+        correctOptionText: "Pacific Ocean",
+        isCorrect: true,
+        marksAwarded: 1,
+        explanation: "The Pacific Ocean covers about one-third of Earth's surface and reaches the Mariana Trench.",
+      },
+      {
+        questionId: "q-wm-2",
+        questionTextEn: "Which strait separates Asia from North America?",
+        questionTextHi: "एशिया को उत्तरी अमेरिका से कौन सी जलसंधि अलग करती है?",
+        options: [
+          { textEn: "Strait of Gibraltar", textHi: "जिब्राल्टर जलसंधि" },
+          { textEn: "Bering Strait", textHi: "बेरिंग जलसंधि" },
+          { textEn: "Palk Strait", textHi: "पाक जलसंधि" },
+          { textEn: "Strait of Hormuz", textHi: "होर्मुज जलसंधि" },
+        ],
+        selectedIndex: 0,
+        selectedOptionText: "Strait of Gibraltar",
+        correctIndex: 1,
+        correctOptionText: "Bering Strait",
+        isCorrect: false,
+        marksAwarded: 0,
+        explanation: "The Bering Strait lies between Russia (Asia) and Alaska (North America).",
+      },
+      {
+        questionId: "q-wm-3",
+        questionTextEn: "Which continent has the highest number of countries?",
+        questionTextHi: "किस महाद्वीप में देशों की संख्या सबसे अधिक है?",
+        options: [
+          { textEn: "Asia", textHi: "एशिया" },
+          { textEn: "Europe", textHi: "यूरोप" },
+          { textEn: "Africa", textHi: "अफ्रीका" },
+          { textEn: "South America", textHi: "दक्षिण अमेरिका" },
+        ],
+        selectedIndex: 2,
+        selectedOptionText: "Africa",
+        correctIndex: 2,
+        correctOptionText: "Africa",
+        isCorrect: true,
+        marksAwarded: 1,
+        explanation: "Africa has 54 sovereign countries, the highest among all continents.",
+      },
+    ],
+  });
 }
 
 if (!globalStore.quizzesStore) {
@@ -182,6 +269,11 @@ export async function getQuizzes(params: QuizFilterParams = {}): Promise<QuizWit
       const dbQuizzes = await prisma.quiz.findMany({
         where: {
           ...(params.includeDrafts ? {} : { status: "PUBLISHED" }),
+          ...(params.approvalStatus
+            ? { approvalStatus: params.approvalStatus }
+            : !params.includeAllApprovals && !params.creatorId
+            ? { approvalStatus: "APPROVED" }
+            : {}),
           ...(params.subject && params.subject !== "All" && params.subject !== "Open now" && params.subject !== "Rewards"
             ? { subject: params.subject }
             : {}),
@@ -191,6 +283,7 @@ export async function getQuizzes(params: QuizFilterParams = {}): Promise<QuizWit
         },
         include: {
           organization: true,
+          creator: { select: { name: true } },
           questions: true,
         },
         orderBy: {
@@ -199,24 +292,33 @@ export async function getQuizzes(params: QuizFilterParams = {}): Promise<QuizWit
       });
 
       if (dbQuizzes && dbQuizzes.length > 0) {
-        let filtered = dbQuizzes.map((q) => ({
+        let filtered: QuizWithQuestions[] = dbQuizzes.map((q) => ({
           id: q.id,
           titleEn: q.titleEn,
           titleHi: q.titleHi || "",
           descriptionEn: q.descriptionEn,
           descriptionHi: q.descriptionHi || "",
+          instructions: q.instructions || "",
           subject: q.subject,
           language: q.language as "EN" | "HI" | "BOTH",
           durationMinutes: q.durationMinutes,
           totalQuestions: q.questions?.length || 20,
           passingPercent: q.passingPercent,
+          maxMarks: q.maxMarks ?? (q.questions?.reduce((acc, item) => acc + (item.marks || 1), 0) || 20),
+          negativeMarking: q.negativeMarking,
+          negativeMarksPerWrong: q.negativeMarksPerWrong,
+          certificateEnabled: q.certificateEnabled,
+          approvalStatus: q.approvalStatus as "PENDING_APPROVAL" | "APPROVED" | "REJECTED",
+          rejectionReason: q.rejectionReason,
           startAt: q.startAt ? q.startAt.toISOString() : null,
           endAt: q.endAt ? q.endAt.toISOString() : null,
           isChallenge: q.isChallenge,
           isPartner: q.isPartner,
           status: q.status as "PUBLISHED" | "DRAFT",
           creatorId: q.creatorId,
+          creatorName: q.creator?.name || "Quiz Mania Educator",
           orgId: q.orgId,
+          organizationName: q.organization?.name || null,
           createdAt: q.createdAt.toISOString(),
           questions: (q.questions || []).map((quest) => ({
             id: quest.id,
@@ -261,6 +363,12 @@ export async function getQuizzes(params: QuizFilterParams = {}): Promise<QuizWit
 
   if (!params.includeDrafts) {
     quizzes = quizzes.filter((q) => q.status === "PUBLISHED");
+  }
+
+  if (params.approvalStatus) {
+    quizzes = quizzes.filter((q) => (q.approvalStatus || "APPROVED") === params.approvalStatus);
+  } else if (!params.includeAllApprovals && !params.creatorId) {
+    quizzes = quizzes.filter((q) => (q.approvalStatus || "APPROVED") === "APPROVED");
   }
 
   if (params.creatorId) {
@@ -318,6 +426,7 @@ export async function getQuizById(id: string): Promise<QuizWithQuestions | null>
         where: { id },
         include: {
           organization: true,
+          creator: { select: { name: true } },
           questions: true,
         },
       });
@@ -329,18 +438,27 @@ export async function getQuizById(id: string): Promise<QuizWithQuestions | null>
           titleHi: dbQuiz.titleHi || "",
           descriptionEn: dbQuiz.descriptionEn,
           descriptionHi: dbQuiz.descriptionHi || "",
+          instructions: dbQuiz.instructions || "",
           subject: dbQuiz.subject,
           language: dbQuiz.language as "EN" | "HI" | "BOTH",
           durationMinutes: dbQuiz.durationMinutes,
           totalQuestions: dbQuiz.questions.length,
           passingPercent: dbQuiz.passingPercent,
+          maxMarks: dbQuiz.maxMarks ?? (dbQuiz.questions.reduce((acc, q) => acc + (q.marks || 1), 0) || dbQuiz.questions.length),
+          negativeMarking: dbQuiz.negativeMarking,
+          negativeMarksPerWrong: dbQuiz.negativeMarksPerWrong,
+          certificateEnabled: dbQuiz.certificateEnabled,
+          approvalStatus: dbQuiz.approvalStatus as "PENDING_APPROVAL" | "APPROVED" | "REJECTED",
+          rejectionReason: dbQuiz.rejectionReason,
           startAt: dbQuiz.startAt ? dbQuiz.startAt.toISOString() : null,
           endAt: dbQuiz.endAt ? dbQuiz.endAt.toISOString() : null,
           isChallenge: dbQuiz.isChallenge,
           isPartner: dbQuiz.isPartner,
           status: dbQuiz.status as "PUBLISHED" | "DRAFT",
           creatorId: dbQuiz.creatorId,
+          creatorName: dbQuiz.creator?.name || "Quiz Mania Educator",
           orgId: dbQuiz.orgId,
+          organizationName: dbQuiz.organization?.name || null,
           createdAt: dbQuiz.createdAt.toISOString(),
           questions: dbQuiz.questions.map((quest) => ({
             id: quest.id,
@@ -362,7 +480,7 @@ export async function getQuizById(id: string): Promise<QuizWithQuestions | null>
 }
 
 export async function createQuiz(
-  data: QuizCreateFormValues,
+  data: QuizCreateFormValues & { approvalStatus?: "PENDING_APPROVAL" | "APPROVED" | "REJECTED"; orgId?: string | null },
   creatorId = "creator-admin-001"
 ): Promise<QuizWithQuestions> {
   const quizId = `quiz-${Date.now()}`;
@@ -373,24 +491,33 @@ export async function createQuiz(
     id: q.id || `q-${quizId}-${idx + 1}`,
   }));
 
+  const maxMarks = formattedQuestions.reduce((acc, q) => acc + (q.marks || 1), 0);
+
   const newQuiz: QuizWithQuestions = {
     id: quizId,
     titleEn: data.titleEn,
     titleHi: data.titleHi || "",
     descriptionEn: data.descriptionEn,
     descriptionHi: data.descriptionHi || "",
+    instructions: data.instructions || "",
     subject: data.subject,
     language: data.language,
     durationMinutes: data.durationMinutes,
     totalQuestions: formattedQuestions.length,
     passingPercent: data.passingPercent,
-    startAt: data.startAt || "2026-11-17T14:30:00.000Z",
-    endAt: data.endAt || "2026-11-30T06:30:00.000Z",
+    maxMarks,
+    negativeMarking: Boolean(data.negativeMarking),
+    negativeMarksPerWrong: Number(data.negativeMarksPerWrong || 0),
+    certificateEnabled: data.certificateEnabled !== false,
+    approvalStatus: data.approvalStatus || "APPROVED",
+    rejectionReason: null,
+    startAt: data.startAt || null,
+    endAt: data.endAt || null,
     isChallenge: data.isChallenge,
     isPartner: data.isPartner,
     status: data.status,
     creatorId,
-    orgId: data.isPartner ? "org-vijay-classes-001" : null,
+    orgId: data.orgId !== undefined ? data.orgId : data.isPartner ? "org-vijay-classes-001" : null,
     createdAt: now,
     questions: formattedQuestions,
   };
@@ -404,10 +531,16 @@ export async function createQuiz(
           titleHi: newQuiz.titleHi,
           descriptionEn: newQuiz.descriptionEn,
           descriptionHi: newQuiz.descriptionHi,
+          instructions: newQuiz.instructions,
           subject: newQuiz.subject,
           language: newQuiz.language,
           durationMinutes: newQuiz.durationMinutes,
           passingPercent: newQuiz.passingPercent,
+          maxMarks,
+          negativeMarking: Boolean(newQuiz.negativeMarking),
+          negativeMarksPerWrong: Number(newQuiz.negativeMarksPerWrong || 0),
+          certificateEnabled: newQuiz.certificateEnabled !== false,
+          approvalStatus: newQuiz.approvalStatus || "APPROVED",
           startAt: newQuiz.startAt ? new Date(newQuiz.startAt) : null,
           endAt: newQuiz.endAt ? new Date(newQuiz.endAt) : null,
           isChallenge: newQuiz.isChallenge,
@@ -439,7 +572,10 @@ export async function createQuiz(
 
 export async function updateQuiz(
   id: string,
-  data: Partial<QuizCreateFormValues>
+  data: Partial<QuizCreateFormValues> & {
+    approvalStatus?: "PENDING_APPROVAL" | "APPROVED" | "REJECTED";
+    rejectionReason?: string | null;
+  }
 ): Promise<QuizWithQuestions | null> {
   const existing = await getQuizById(id);
   if (!existing) return null;
@@ -453,6 +589,7 @@ export async function updateQuiz(
     ...existing,
     ...data,
     totalQuestions: updatedQuestions.length,
+    maxMarks: updatedQuestions.reduce((acc, q) => acc + (q.marks || 1), 0),
     questions: updatedQuestions,
   };
 
@@ -465,10 +602,16 @@ export async function updateQuiz(
           ...(data.titleHi !== undefined ? { titleHi: data.titleHi } : {}),
           ...(data.descriptionEn ? { descriptionEn: data.descriptionEn } : {}),
           ...(data.descriptionHi !== undefined ? { descriptionHi: data.descriptionHi } : {}),
+          ...(data.instructions !== undefined ? { instructions: data.instructions } : {}),
           ...(data.subject ? { subject: data.subject } : {}),
           ...(data.language ? { language: data.language } : {}),
           ...(data.durationMinutes ? { durationMinutes: data.durationMinutes } : {}),
           ...(data.passingPercent ? { passingPercent: data.passingPercent } : {}),
+          ...(data.negativeMarking !== undefined ? { negativeMarking: data.negativeMarking } : {}),
+          ...(data.negativeMarksPerWrong !== undefined ? { negativeMarksPerWrong: data.negativeMarksPerWrong } : {}),
+          ...(data.certificateEnabled !== undefined ? { certificateEnabled: data.certificateEnabled } : {}),
+          ...(data.approvalStatus ? { approvalStatus: data.approvalStatus } : {}),
+          ...(data.rejectionReason !== undefined ? { rejectionReason: data.rejectionReason } : {}),
           ...(data.status ? { status: data.status } : {}),
           ...(data.isChallenge !== undefined ? { isChallenge: data.isChallenge } : {}),
           ...(data.isPartner !== undefined ? { isPartner: data.isPartner } : {}),
@@ -521,15 +664,33 @@ export async function createAttempt(input: {
   }
 
   const userId = input.userId || "learner-default-001";
-  const now = new Date().toISOString();
+  const nowDate = new Date();
+  const now = nowDate.toISOString();
   const startedAt = input.startedAt || now;
+
+  // Duplicate submission prevention: if identical user + quiz submitted within 5 seconds, return existing
+  const recentDuplicate = Array.from(globalStore.attemptsStore!.values()).find(
+    (a) =>
+      a.userId === userId &&
+      a.quizId === quiz.id &&
+      Math.abs(nowDate.getTime() - new Date(a.finishedAt).getTime()) < 5000 &&
+      a.answers.length === quiz.questions.length &&
+      a.answers.every((ans, idx) => {
+        const incoming = input.userAnswers.find((u) => u.questionId === ans.questionId);
+        return (incoming?.selectedIndex ?? null) === ans.selectedIndex && idx >= 0;
+      })
+  );
+  if (recentDuplicate) {
+    return recentDuplicate;
+  }
 
   let score = 0;
   let correctCount = 0;
   let wrongCount = 0;
   let skippedCount = 0;
 
-  const total = quiz.questions.length;
+  const total = quiz.questions.reduce((acc, q) => acc + (q.marks || 1), 0) || quiz.questions.length;
+  const negPenalty = quiz.negativeMarking ? Number(quiz.negativeMarksPerWrong || 0) : 0;
 
   const answerMap = new Map<string, number | null>();
   input.userAnswers.forEach((ans) => {
@@ -540,14 +701,19 @@ export async function createAttempt(input: {
     const selected = answerMap.has(quest.id || "") ? answerMap.get(quest.id || "")! : null;
     const isAnswered = selected !== null && selected !== undefined;
     const isCorrect = isAnswered && selected === quest.correctIndex;
+    const qMarks = quest.marks || 1;
+    let marksAwarded = 0;
 
     if (!isAnswered) {
       skippedCount++;
     } else if (isCorrect) {
       correctCount++;
-      score += quest.marks || 1;
+      marksAwarded = qMarks;
+      score += qMarks;
     } else {
       wrongCount++;
+      marksAwarded = negPenalty > 0 ? -negPenalty : 0;
+      score -= negPenalty;
     }
 
     const selectedOption = isAnswered && selected >= 0 && selected < quest.options.length
@@ -566,13 +732,22 @@ export async function createAttempt(input: {
       correctIndex: quest.correctIndex,
       correctOptionText: correctOption,
       isCorrect,
-      marksAwarded: isCorrect ? (quest.marks || 1) : 0,
+      marksAwarded,
       explanation: quest.explanation || "No explanation provided.",
     };
   });
 
-  const percentage = total > 0 ? Math.round((correctCount / total) * 100 * 10) / 10 : 0;
+  const clampedScore = Math.round(score * 100) / 100;
+  const percentage = total > 0 ? Math.max(0, Math.round((clampedScore / total) * 100 * 10) / 10) : 0;
   const passed = percentage >= (quiz.passingPercent || 40);
+
+  // Server-side timer validation: compute elapsed seconds from startedAt, capped at duration + 60s grace
+  let computedSeconds = input.timeSpentSeconds || 0;
+  if (input.startedAt) {
+    const elapsed = Math.max(0, Math.round((nowDate.getTime() - new Date(input.startedAt).getTime()) / 1000));
+    const maxAllowed = (quiz.durationMinutes || 30) * 60 + 60;
+    computedSeconds = Math.min(elapsed, maxAllowed);
+  }
 
   const attemptId = `attempt-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
 
@@ -584,14 +759,14 @@ export async function createAttempt(input: {
     quizTitleHi: quiz.titleHi,
     subject: quiz.subject,
     passingPercent: quiz.passingPercent,
-    score,
+    score: clampedScore,
     total,
     percentage,
     passed,
     correctCount,
     wrongCount,
     skippedCount,
-    timeSpentSeconds: input.timeSpentSeconds || 0,
+    timeSpentSeconds: computedSeconds,
     answers: detailedAnswers,
     startedAt,
     finishedAt: now,
@@ -604,10 +779,11 @@ export async function createAttempt(input: {
           id: attemptId,
           userId,
           quizId: quiz.id,
-          score: correctCount,
+          score: clampedScore,
           total,
           percentage,
           passed,
+          timeSpentSeconds: computedSeconds,
           answers: detailedAnswers as unknown as object,
           startedAt: new Date(startedAt),
           finishedAt: new Date(now),
@@ -673,12 +849,30 @@ export async function getDashboardStats(userId = "creator-admin-001") {
   const allQuizzes = Array.from(globalStore.quizzesStore!.values());
   const myQuizzes = allQuizzes.filter((q) => q.creatorId === userId);
 
+  const allAttempts = Array.from(globalStore.attemptsStore!.values());
+  const userAttempts = allAttempts
+    .filter((a) => a.userId === userId)
+    .sort((a, b) => new Date(b.finishedAt).getTime() - new Date(a.finishedAt).getTime());
+
+  const totalTaken = userAttempts.length;
+  const avgScore =
+    totalTaken > 0
+      ? Math.round(userAttempts.reduce((acc, a) => acc + a.percentage, 0) / totalTaken)
+      : 0;
+  const passedCount = userAttempts.filter((a) => a.passed).length;
+  const totalCorrect = userAttempts.reduce((acc, a) => acc + a.correctCount, 0);
+  const totalWrong = userAttempts.reduce((acc, a) => acc + a.wrongCount, 0);
+
   return {
     createdQuizzesCount: myQuizzes.length,
-    totalTaken: 12,
-    avgScore: 78,
-    certificatesEarned: 3,
+    totalTaken,
+    avgScore,
+    passedCount,
+    totalCorrect,
+    totalWrong,
+    certificatesEarned: passedCount,
     myQuizzes,
+    attemptRecords: userAttempts,
     attemptedQuizzes: allQuizzes.slice(0, 3),
     certificates: [
       {
@@ -748,6 +942,11 @@ export async function createCertificate(
 
   if (!attempt.passed) {
     throw new Error("Certificate can only be issued for passed attempts");
+  }
+
+  const quiz = await getQuizById(attempt.quizId);
+  if (quiz && quiz.certificateEnabled === false) {
+    throw new Error("Certificates are disabled for this quiz.");
   }
 
   // Check if certificate already exists for this attempt
@@ -865,6 +1064,7 @@ export async function verifyCertificate(code: string): Promise<{
 export async function registerOrganization(data: {
   name: string;
   description: string;
+  purpose?: string;
   logo?: string | null;
   email: string;
   createdById?: string;
@@ -877,6 +1077,7 @@ export async function registerOrganization(data: {
     name: data.name,
     slug: slug || `org-${Date.now()}`,
     description: data.description,
+    purpose: data.purpose,
     logo: data.logo || null,
     email: data.email,
     status: "PENDING",
@@ -893,6 +1094,7 @@ export async function registerOrganization(data: {
           name: orgRecord.name,
           slug: orgRecord.slug,
           description: orgRecord.description,
+          purpose: orgRecord.purpose,
           logo: orgRecord.logo,
           status: "PENDING",
           createdById: orgRecord.createdById,

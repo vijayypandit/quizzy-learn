@@ -5,7 +5,12 @@ import { globalStore } from "@/lib/data/db";
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { id, name, email } = body;
+    const { id, name, email, role } = body;
+    const defaultUser = { role: "LEARNER" as const };
+    const assignedRole =
+      role === "CREATOR" || role === "SUPER_ADMIN"
+        ? role
+        : defaultUser.role;
 
     if (!id || !name || !email) {
       return NextResponse.json(
@@ -34,7 +39,7 @@ export async function POST(request: NextRequest) {
             id,
             name,
             email,
-            role: "LEARNER",
+            role: assignedRole,
           },
         });
 
@@ -60,7 +65,7 @@ export async function POST(request: NextRequest) {
       id,
       name,
       email,
-      role: "LEARNER",
+      role: assignedRole,
       createdAt: new Date().toISOString(),
     };
     globalStore.usersStore.push(newUser);

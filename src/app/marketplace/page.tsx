@@ -161,7 +161,7 @@ function MarketplaceContent() {
   return (
     <div className="mx-auto max-w-[1120px] px-4 sm:px-6 py-8">
       {/* Top Banner / Hero */}
-      <div className="mb-8 rounded-2xl bg-white dark:bg-[#121215] border border-[#E2E8F0] dark:border-[#27272A] p-6 sm:p-8 shadow-sm">
+      <div className="mb-8 rounded-2xl bg-white dark:bg-[#121215] border border-[#FED7AA]/60 dark:border-[#27272A] p-6 sm:p-8 shadow-[0_10px_30px_-5px_rgba(249,115,22,0.12),0_4px_12px_-4px_rgba(249,115,22,0.06)] hover:shadow-[0_20px_40px_-6px_rgba(249,115,22,0.20)] transition-all duration-300">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
           <Link
             href="/"
@@ -235,7 +235,7 @@ function MarketplaceContent() {
       </div>
 
       {/* Filter Box: "Find a quiz" */}
-      <Card className="mb-8 p-5 sm:p-6 bg-white dark:bg-[#121215] border border-[#E2E8F0] dark:border-[#27272A] shadow-sm">
+      <Card className="mb-8 p-5 sm:p-6 bg-white dark:bg-[#121215] border border-[#FED7AA]/70 dark:border-[#27272A] shadow-[0_10px_30px_-5px_rgba(249,115,22,0.14),0_4px_12px_-4px_rgba(249,115,22,0.08)] hover:shadow-[0_20px_40px_-6px_rgba(249,115,22,0.22)] transition-all duration-300">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 pb-3 border-b border-[#E2E8F0] dark:border-[#27272A]">
           <div className="flex items-center gap-2">
             <Filter className="h-4 w-4 text-[#2563EB] dark:text-blue-400" />
@@ -441,7 +441,7 @@ function MarketplaceContent() {
             const TrackIcon = track.icon;
 
             return (
-              <div key={track.id} className="rounded-2xl border border-[#E2E8F0] dark:border-[#27272A] bg-[#FAFBFD] dark:bg-[#141418] p-5 sm:p-7 space-y-6 shadow-xs">
+              <div key={track.id} className="rounded-2xl border border-[#FED7AA]/60 dark:border-[#27272A] bg-[#FAFBFD] dark:bg-[#141418] p-5 sm:p-7 space-y-6 shadow-[0_10px_30px_-6px_rgba(249,115,22,0.12)] hover:shadow-[0_22px_45px_-8px_rgba(249,115,22,0.22)] transition-all duration-300">
                 {/* Track Header */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E2E8F0] dark:border-[#27272A]">
                   <div className="flex items-start gap-3">
@@ -481,7 +481,7 @@ function MarketplaceContent() {
             if (otherQuizzes.length === 0) return null;
 
             return (
-              <div className="rounded-2xl border border-[#E2E8F0] dark:border-[#27272A] bg-[#FAFBFD] dark:bg-[#141418] p-5 sm:p-7 space-y-6">
+              <div className="rounded-2xl border border-[#FED7AA]/60 dark:border-[#27272A] bg-[#FAFBFD] dark:bg-[#141418] p-5 sm:p-7 space-y-6 shadow-[0_10px_30px_-6px_rgba(249,115,22,0.12)] hover:shadow-[0_22px_45px_-8px_rgba(249,115,22,0.22)] transition-all duration-300">
                 <div className="flex items-center gap-2 pb-4 border-b border-[#E2E8F0] dark:border-[#27272A]">
                   <h2 className="text-lg sm:text-xl font-bold text-[#0F2A5C] dark:text-[#FAFAFA]">
                     {t("Special & Additional Competitions", "विशेष एवं अतिरिक्त प्रतियोगिताएं")}
@@ -516,7 +516,7 @@ function MarketplaceContent() {
 
       {/* 3. VIEW MODE: COMPACT SYLLABUS LIST VIEW (Matrix Table for serious students) */}
       {!loading && quizzes.length > 0 && viewMode === "table" && (
-        <div className="rounded-2xl border border-[#E2E8F0] dark:border-[#27272A] bg-white dark:bg-[#121215] p-5 sm:p-6 space-y-3 shadow-xs">
+        <div className="rounded-2xl border border-[#FED7AA]/70 dark:border-[#27272A] bg-white dark:bg-[#121215] p-5 sm:p-6 space-y-3 shadow-[0_10px_30px_-5px_rgba(249,115,22,0.14)]">
           <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0] dark:border-[#27272A]">
             <div>
               <h3 className="text-base font-bold text-[#0F2A5C] dark:text-[#FAFAFA]">

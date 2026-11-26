@@ -180,12 +180,13 @@ export default function ResultPage({
                 onClick={async () => {
                   setClaimingCert(true);
                   try {
+                    const meRes = await fetch("/api/auth/me").then((r) => (r.ok ? r.json() : { user: null })).catch(() => ({ user: null }));
                     const res = await fetch("/api/certificates", {
                       method: "POST",
                       headers: { "Content-Type": "application/json" },
                       body: JSON.stringify({
                         attemptId: attempt.id,
-                        recipientName: "Learner",
+                        recipientName: meRes.user?.name || "Student",
                       }),
                     });
                     if (res.ok) {

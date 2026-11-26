@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/lib/auth/session";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -13,32 +14,51 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [supabaseEnabled, setSupabaseEnabled] = useState(false);
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectTo = searchParams.get("redirectTo") || "/";
+
+  useEffect(() => {
+    setSupabaseEnabled(isSupabaseConfigured());
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
 
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
 
-    if (error) {
-      setError(error.message);
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Invalid email or password.");
+        setLoading(false);
+        return;
+      }
+
+      window.dispatchEvent(new Event("qm-auth-changed"));
+      router.push(redirectTo);
+      router.refresh();
+    } catch {
+      setError("Network error while signing in. Please try again.");
       setLoading(false);
-      return;
     }
-
-    router.push(redirectTo);
-    router.refresh();
   };
 
   const handleGoogleLogin = async () => {
+    if (!supabaseEnabled) {
+      setError(
+        "Google OAuth requires live Supabase credentials in .env. Please sign in with email & password."
+      );
+      return;
+    }
+
     const supabase = createClient();
     await supabase.auth.signInWithOAuth({
       provider: "google",
@@ -49,10 +69,10 @@ function LoginForm() {
   };
 
   return (
-    <div className="mx-auto max-w-[400px] px-4 py-16">
+    <div className="mx-auto max-w-[420px] px-4 py-14">
       <Card>
         <CardHeader className="text-center">
-          <CardTitle className="text-2xl">Sign in to Quizzy</CardTitle>
+          <CardTitle className="text-2xl">Sign in to Quiz Mania</CardTitle>
           <CardDescription>
             Welcome back! Sign in to continue learning.
           </CardDescription>
@@ -60,12 +80,12 @@ function LoginForm() {
         <CardContent>
           <form onSubmit={handleLogin} className="space-y-4">
             {error && (
-              <div className="rounded-[10px] bg-red-50 p-3 text-sm text-red-600">
+              <div className="rounded-[10px] bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 p-3 text-sm text-red-600 dark:text-red-300">
                 {error}
               </div>
             )}
             <div className="space-y-2">
-              <label className="text-sm font-medium text-[#0F2A5C]">
+              <label className="text-sm font-medium text-[#0F2A5C] dark:text-[#FAFAFA]">
                 Email
               </label>
               <Input
@@ -77,9 +97,17 @@ function LoginForm() {
               />
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium text-[#0F2A5C]">
-                Password
-              </label>
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-medium text-[#0F2A5C] dark:text-[#FAFAFA]">
+                  Password
+                </label>
+                <Link
+                  href="/reset-password"
+                  className="text-xs font-medium text-[#2563EB] hover:underline"
+                >
+                  Forgot password?
+                </Link>
+              </div>
               <Input
                 type="password"
                 placeholder="••••••••"
@@ -95,10 +123,10 @@ function LoginForm() {
 
           <div className="relative my-6">
             <div className="absolute inset-0 flex items-center">
-              <span className="w-full border-t border-[#E2E8F0]" />
+              <span className="w-full border-t border-[#E2E8F0] dark:border-[#27272A]" />
             </div>
             <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-white px-2 text-[#475569]">or</span>
+              <span className="bg-white dark:bg-[#121214] px-2 text-[#475569] dark:text-[#A1A1AA]">or</span>
             </div>
           </div>
 
@@ -129,11 +157,11 @@ function LoginForm() {
             Continue with Google
           </Button>
 
-          <p className="mt-6 text-center text-sm text-[#475569]">
+          <p className="mt-6 text-center text-sm text-[#475569] dark:text-[#A1A1AA]">
             Don&apos;t have an account?{" "}
             <Link
               href="/signup"
-              className="text-[#2563EB] hover:underline font-medium"
+              className="text-[#2563EB] dark:text-blue-400 hover:underline font-medium"
             >
               Sign up
             </Link>

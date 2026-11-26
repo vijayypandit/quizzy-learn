@@ -1,17 +1,65 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter, usePathname } from "next/navigation";
 import { useLanguage } from "@/context/language-context";
 import { useTheme } from "@/context/theme-context";
 import { Button } from "@/components/ui/button";
-import { Globe, Menu, X, LayoutDashboard, ShieldCheck, Award, Sun, Moon } from "lucide-react";
+import { Globe, Menu, X, LayoutDashboard, ShieldCheck, Sun, Moon, LogOut, UserCheck } from "lucide-react";
+
+interface HeaderUser {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+}
+
+function formatRoleLabel(role: string): string {
+  if (role === "SUPER_ADMIN") return "Admin";
+  if (role === "CREATOR") return "Teacher";
+  return "Student";
+}
 
 export function Header() {
   const { language, setLanguage, t } = useLanguage();
   const { theme, toggleTheme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [currentUser, setCurrentUser] = useState<HeaderUser | null>(null);
+  const router = useRouter();
+  const pathname = usePathname();
+
+  const loadUser = useCallback(() => {
+    fetch("/api/auth/me")
+      .then((r) => (r.ok ? r.json() : { user: null }))
+      .then((d) => setCurrentUser(d.user || null))
+      .catch(() => setCurrentUser(null));
+  }, []);
+
+  useEffect(() => {
+    loadUser();
+  }, [loadUser, pathname]);
+
+  useEffect(() => {
+    const handler = () => loadUser();
+    window.addEventListener("qm-auth-changed", handler);
+    return () => window.removeEventListener("qm-auth-changed", handler);
+  }, [loadUser]);
+
+  const handleLogout = async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
+    setCurrentUser(null);
+    setMobileMenuOpen(false);
+    window.dispatchEvent(new Event("qm-auth-changed"));
+    router.push("/");
+    router.refresh();
+  };
+
+  const isTeacherOrAdmin =
+    currentUser?.role === "CREATOR" ||
+    currentUser?.role === "SUPER_ADMIN";
+  const isAdmin = currentUser?.role === "SUPER_ADMIN";
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-[#E2E8F0] dark:border-[#27272A] bg-white/95 dark:bg-[#09090B]/95 backdrop-blur supports-[backdrop-filter]:bg-white/60 dark:supports-[backdrop-filter]:bg-[#09090B]/70 transition-colors duration-300">
@@ -30,7 +78,7 @@ export function Header() {
             <span className="sr-only">Quiz Mania (Quizzy)</span>
           </Link>
 
-          {/* Desktop Navigation Links */}
+          {/* Desktop Navigation Links (Role-aware) */}
           <nav className="hidden md:flex items-center gap-6">
             <Link
               href="/marketplace"
@@ -38,30 +86,30 @@ export function Header() {
             >
               {t("Marketplace", "मार्केटप्लेस")}
             </Link>
-            <Link
-              href="/create-quiz"
-              className="text-sm font-medium text-[#475569] dark:text-[#A1A1AA] hover:text-[#2563EB] dark:hover:text-[#FAFAFA] transition-colors"
-            >
-              {t("Create Quiz", "क्विज़ बनाएं")}
-            </Link>
+            {isTeacherOrAdmin && (
+              <Link
+                href="/create-quiz"
+                className="text-sm font-medium text-[#475569] dark:text-[#A1A1AA] hover:text-[#2563EB] dark:hover:text-[#FAFAFA] transition-colors"
+              >
+                {t("Create Quiz", "क्विज़ बनाएं")}
+              </Link>
+            )}
             <Link
               href="/dashboard"
               className="text-sm font-medium text-[#475569] dark:text-[#A1A1AA] hover:text-[#2563EB] dark:hover:text-[#FAFAFA] transition-colors"
             >
-              {t("Dashboard", "डैशबोर्ड")}
+              {currentUser?.role === "LEARNER"
+                ? t("My Reports", "मेरी रिपोर्ट")
+                : t("Dashboard", "डैशबोर्ड")}
             </Link>
-            <Link
-              href="/organization/dashboard"
-              className="text-sm font-medium text-[#475569] dark:text-[#A1A1AA] hover:text-[#2563EB] dark:hover:text-[#FAFAFA] transition-colors"
-            >
-              {t("Organizations", "संगठन")}
-            </Link>
-            <Link
-              href="/verify"
-              className="text-sm font-medium text-[#475569] dark:text-[#A1A1AA] hover:text-[#2563EB] dark:hover:text-[#FAFAFA] transition-colors"
-            >
-              {t("Verify", "सत्यापित करें")}
-            </Link>
+            {isAdmin && (
+              <Link
+                href="/admin"
+                className="text-sm font-medium text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 transition-colors"
+              >
+                {t("Admin", "एडमिन")}
+              </Link>
+            )}
           </nav>
         </div>
 
@@ -92,12 +140,36 @@ export function Header() {
             <span className="sm:hidden">{language === "en" ? "EN" : "HI"}</span>
           </button>
 
-          {/* Sign In */}
-          <Link href="/login" className="hidden sm:inline-flex">
-            <Button size="sm" className="bg-[#2563EB] hover:bg-[#1D4ED8] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white">
-              {t("Sign in", "साइन इन")}
-            </Button>
-          </Link>
+          {/* Auth Status / Sign In */}
+          {currentUser ? (
+            <div className="hidden sm:flex items-center gap-2">
+              <div className="flex items-center gap-1.5 rounded-[10px] border border-[#E2E8F0] dark:border-[#27272A] bg-[#F8FAFC] dark:bg-[#18181B] px-2.5 py-1.5 text-xs">
+                <UserCheck className="h-3.5 w-3.5 text-[#2563EB] dark:text-[#60A5FA]" />
+                <span className="font-semibold text-[#0F2A5C] dark:text-[#FAFAFA] max-w-[110px] truncate">
+                  {currentUser.name}
+                </span>
+                <span className="rounded-full bg-[#EFF6FF] dark:bg-blue-950/60 px-1.5 py-0.5 text-[10px] font-bold text-[#2563EB] dark:text-blue-300">
+                  {formatRoleLabel(currentUser.role)}
+                </span>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleLogout}
+                className="h-9 px-2.5 text-xs"
+                title={t("Sign out", "साइन आउट")}
+              >
+                <LogOut className="h-3.5 w-3.5 mr-1" />
+                {t("Sign out", "साइन आउट")}
+              </Button>
+            </div>
+          ) : (
+            <Link href="/login" className="hidden sm:inline-flex">
+              <Button size="sm" className="bg-[#2563EB] hover:bg-[#1D4ED8] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white">
+                {t("Sign in", "साइन इन")}
+              </Button>
+            </Link>
+          )}
 
           {/* Mobile menu toggle */}
           <button
@@ -121,52 +193,58 @@ export function Header() {
             >
               {t("Marketplace", "मार्केटप्लेस")}
             </Link>
-            <Link
-              href="/create-quiz"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-[#475569] dark:text-[#A1A1AA] hover:bg-[#EFF6FF] dark:hover:bg-[#18181B] hover:text-[#2563EB] dark:hover:text-[#FAFAFA]"
-            >
-              {t("Create Quiz", "क्विज़ बनाएं")}
-            </Link>
+            {isTeacherOrAdmin && (
+              <Link
+                href="/create-quiz"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-[#475569] dark:text-[#A1A1AA] hover:bg-[#EFF6FF] dark:hover:bg-[#18181B] hover:text-[#2563EB] dark:hover:text-[#FAFAFA]"
+              >
+                {t("Create Quiz", "क्विज़ बनाएं")}
+              </Link>
+            )}
             <Link
               href="/dashboard"
               onClick={() => setMobileMenuOpen(false)}
               className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-[#475569] dark:text-[#A1A1AA] hover:bg-[#EFF6FF] dark:hover:bg-[#18181B] hover:text-[#2563EB] dark:hover:text-[#FAFAFA]"
             >
               <LayoutDashboard className="h-4 w-4 text-[#2563EB] dark:text-[#60A5FA]" />
-              {t("Learner Dashboard", "लर्नर डैशबोर्ड")}
+              {currentUser?.role === "LEARNER"
+                ? t("Student Reports", "छात्र रिपोर्ट")
+                : t("Dashboard", "डैशबोर्ड")}
             </Link>
-            <Link
-              href="/organization/dashboard"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-[#475569] dark:text-[#A1A1AA] hover:bg-[#EFF6FF] dark:hover:bg-[#18181B] hover:text-[#2563EB] dark:hover:text-[#FAFAFA]"
-            >
-              {t("Organization Dashboard", "संगठन डैशबोर्ड")}
-            </Link>
-            <Link
-              href="/verify"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-[#475569] dark:text-[#A1A1AA] hover:bg-[#EFF6FF] dark:hover:bg-[#18181B] hover:text-[#2563EB] dark:hover:text-[#FAFAFA]"
-            >
-              <Award className="h-4 w-4 text-[#166534] dark:text-emerald-400" />
-              {t("Verify Certificate", "प्रमाणपत्र सत्यापित करें")}
-            </Link>
-            <Link
-              href="/admin"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-[#475569] dark:text-[#A1A1AA] hover:bg-[#EFF6FF] dark:hover:bg-[#18181B] hover:text-[#2563EB] dark:hover:text-[#FAFAFA]"
-            >
-              <ShieldCheck className="h-4 w-4 text-[#2563EB] dark:text-[#60A5FA]" />
-              {t("Admin Console", "व्यवस्थापक कंसोल")}
-            </Link>
+            {isAdmin && (
+              <Link
+                href="/admin"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-[#475569] dark:text-[#A1A1AA] hover:bg-[#EFF6FF] dark:hover:bg-[#18181B] hover:text-[#2563EB] dark:hover:text-[#FAFAFA]"
+              >
+                <ShieldCheck className="h-4 w-4 text-[#2563EB] dark:text-[#60A5FA]" />
+                {t("Admin Console", "व्यवस्थापक कंसोल")}
+              </Link>
+            )}
           </nav>
 
           <div className="pt-2 border-t border-[#E2E8F0] dark:border-[#27272A]">
-            <Link href="/login" onClick={() => setMobileMenuOpen(false)} className="w-full">
-              <Button size="sm" className="w-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white">
-                {t("Sign in", "साइन इन")}
-              </Button>
-            </Link>
+            {currentUser ? (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between px-3 py-1.5 text-xs text-[#475569] dark:text-[#A1A1AA]">
+                  <span className="font-semibold text-[#0F2A5C] dark:text-[#FAFAFA]">{currentUser.name}</span>
+                  <span className="rounded-full bg-[#EFF6FF] dark:bg-blue-950/60 px-2 py-0.5 text-[10px] font-bold text-[#2563EB] dark:text-blue-300">
+                    {formatRoleLabel(currentUser.role)}
+                  </span>
+                </div>
+                <Button size="sm" variant="outline" onClick={handleLogout} className="w-full">
+                  <LogOut className="h-3.5 w-3.5 mr-1.5" />
+                  {t("Sign out", "साइन आउट")}
+                </Button>
+              </div>
+            ) : (
+              <Link href="/login" onClick={() => setMobileMenuOpen(false)} className="w-full">
+                <Button size="sm" className="w-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white">
+                  {t("Sign in", "साइन इन")}
+                </Button>
+              </Link>
+            )}
           </div>
         </div>
       )}

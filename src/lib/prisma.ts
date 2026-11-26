@@ -22,6 +22,7 @@ export function isDbAvailable(): boolean {
   if (
     url.includes("your-project") ||
     url.includes("your-password") ||
+    url.includes("YOUR-DATABASE-PASSWORD") ||
     url.includes("example.com") ||
     url.includes("placeholder")
   ) {

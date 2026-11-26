@@ -273,8 +273,36 @@ export default function TakeQuizPage({ params }: { params: { id: string } }) {
     );
   }
 
-  const currentQuestion = quiz.questions[currentIndex] || quiz.questions[0];
-  const totalQuestions = quiz.questions.length;
+  const questions = Array.isArray(quiz.questions) ? quiz.questions : [];
+  const currentQuestion = questions[currentIndex] || questions[0];
+
+  if (!currentQuestion) {
+    return (
+      <div className="mx-auto max-w-[550px] px-4 py-24 text-center">
+        <Card className="p-8 space-y-4">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EFF6FF] text-[#2563EB] mx-auto">
+            <AlertTriangle className="h-6 w-6" />
+          </div>
+          <h2 className="text-2xl font-bold text-[#0F2A5C] dark:text-[#FAFAFA]">
+            {t("No Questions Available", "कोई प्रश्न उपलब्ध नहीं है")}
+          </h2>
+          <p className="text-sm text-[#475569] dark:text-[#A1A1AA]">
+            {t(
+              "This quiz does not have any questions added yet. Please check back later.",
+              "इस क्विज़ में अभी तक कोई प्रश्न नहीं जोड़ा गया है। कृपया बाद में पुनः प्रयास करें।"
+            )}
+          </p>
+          <div className="pt-2">
+            <Link href="/marketplace">
+              <Button variant="primary">{t("Return to Marketplace", "मार्केटप्लेस पर वापस")}</Button>
+            </Link>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  const totalQuestions = questions.length;
   const currentSelectedOption = selectedAnswers[currentQuestion.id];
   const isCurrentMarked = !!markedQuestions[currentQuestion.id];
 

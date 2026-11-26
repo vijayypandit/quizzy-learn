@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -36,8 +36,10 @@ const DEFAULT_OPTIONS = [
   { textEn: "", textHi: "" },
 ];
 
-export default function CreateQuizPage() {
+function CreateQuizContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const editQuizId = searchParams.get("edit");
   const { t } = useLanguage();
   const { toast } = useToast();
 
@@ -49,10 +51,14 @@ export default function CreateQuizPage() {
   const [titleHi, setTitleHi] = useState("");
   const [descriptionEn, setDescriptionEn] = useState("");
   const [descriptionHi, setDescriptionHi] = useState("");
+  const [instructions, setInstructions] = useState("");
   const [subject, setSubject] = useState<(typeof SUBJECT_OPTIONS)[number]>("GK");
   const [language, setLanguage] = useState<"EN" | "HI" | "BOTH">("EN");
   const [durationMinutes, setDurationMinutes] = useState(30);
   const [passingPercent, setPassingPercent] = useState(40);
+  const [negativeMarking, setNegativeMarking] = useState(false);
+  const [negativeMarksPerWrong, setNegativeMarksPerWrong] = useState(0.25);
+  const [certificateEnabled, setCertificateEnabled] = useState(true);
   const [startAt, setStartAt] = useState("2026-11-17T20:00");
   const [endAt, setEndAt] = useState("2026-11-30T12:00");
   const [isChallenge, setIsChallenge] = useState(false);
@@ -79,6 +85,33 @@ export default function CreateQuizPage() {
   // Preview question modal state
   const [previewQuestion, setPreviewQuestion] = useState<QuestionFormValues | null>(null);
 
+  // Load existing quiz when ?edit=<id> is provided
+  useEffect(() => {
+    if (!editQuizId) return;
+    fetch(`/api/quizzes/${editQuizId}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const q = d?.quiz;
+        if (!q) return;
+        setTitleEn(q.titleEn || "");
+        setTitleHi(q.titleHi || "");
+        setDescriptionEn(q.descriptionEn || "");
+        setDescriptionHi(q.descriptionHi || "");
+        setInstructions(q.instructions || "");
+        if (SUBJECT_OPTIONS.includes(q.subject)) setSubject(q.subject);
+        if (q.language) setLanguage(q.language);
+        if (q.durationMinutes) setDurationMinutes(q.durationMinutes);
+        if (q.passingPercent) setPassingPercent(q.passingPercent);
+        setNegativeMarking(Boolean(q.negativeMarking));
+        setNegativeMarksPerWrong(Number(q.negativeMarksPerWrong || 0.25));
+        setCertificateEnabled(q.certificateEnabled !== false);
+        setIsChallenge(Boolean(q.isChallenge));
+        setIsPartner(Boolean(q.isPartner));
+        if (Array.isArray(q.questions)) setQuestions(q.questions);
+      })
+      .catch(() => {});
+  }, [editQuizId]);
+
   // Handle Step 1 validation
   const handleProceedToStep2 = () => {
     const basicData = {
@@ -86,10 +119,14 @@ export default function CreateQuizPage() {
       titleHi: titleHi.trim(),
       descriptionEn: descriptionEn.trim(),
       descriptionHi: descriptionHi.trim(),
+      instructions: instructions.trim(),
       subject,
       language,
       durationMinutes,
       passingPercent,
+      negativeMarking,
+      negativeMarksPerWrong: negativeMarking ? negativeMarksPerWrong : 0,
+      certificateEnabled,
       startAt: startAt ? new Date(startAt).toISOString() : null,
       endAt: endAt ? new Date(endAt).toISOString() : null,
       isChallenge,
@@ -227,10 +264,14 @@ export default function CreateQuizPage() {
       titleHi: titleHi.trim(),
       descriptionEn: descriptionEn.trim(),
       descriptionHi: descriptionHi.trim(),
+      instructions: instructions.trim(),
       subject,
       language,
       durationMinutes,
       passingPercent,
+      negativeMarking,
+      negativeMarksPerWrong: negativeMarking ? negativeMarksPerWrong : 0,
+      certificateEnabled,
       startAt: startAt ? new Date(startAt).toISOString() : null,
       endAt: endAt ? new Date(endAt).toISOString() : null,
       isChallenge,
@@ -248,25 +289,27 @@ export default function CreateQuizPage() {
 
     setSubmitting(true);
     try {
-      const res = await fetch("/api/quizzes", {
-        method: "POST",
+      const endpoint = editQuizId ? `/api/quizzes/${editQuizId}` : "/api/quizzes";
+      const method = editQuizId ? "PUT" : "POST";
+      const res = await fetch(endpoint, {
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
 
       if (!res.ok) {
         const errorData = await res.json();
-        throw new Error(errorData.error || "Failed to create quiz");
+        throw new Error(errorData.error || "Failed to save quiz");
       }
 
       toast(
         status === "PUBLISHED"
           ? t("Quiz published successfully!", "प्रश्नोत्तरी सफलतापूर्वक प्रकाशित हुई!")
-          : t("Quiz saved as draft!", "प्रश्नोत्तरी ड्राफ्ट के रूप में सहेजी गई!")
+          : t("Quiz saved as Unlisted (Draft)!", "प्रश्नोत्तरी अनलिस्टेड (ड्राफ्ट) के रूप में सहेजी गई!")
       );
 
       if (status === "PUBLISHED") {
-        router.push("/marketplace");
+        router.push("/dashboard");
       } else {
         router.push("/dashboard?tab=my-quizzes");
       }
@@ -488,8 +531,57 @@ export default function CreateQuizPage() {
               </div>
             </div>
 
-            {/* Toggles: Is Challenge & Is Partner */}
+            {/* Examination Instructions */}
+            <div>
+              <label className="text-xs font-semibold text-[#0F2A5C] mb-1.5 block">
+                {t("Exam Instructions (Optional)", "परीक्षा निर्देश (वैकल्पिक)")}
+              </label>
+              <textarea
+                rows={2}
+                value={instructions}
+                onChange={(e) => setInstructions(e.target.value)}
+                placeholder="e.g., Each question carries 1 mark. Do not refresh the browser during the exam."
+                className="w-full rounded-[10px] border border-[#E2E8F0] p-3 text-xs sm:text-sm text-[#0F2A5C] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+              />
+            </div>
+
+            {/* Toggles: Negative Marking, Certificate, Challenge, Partner */}
             <div className="flex flex-wrap items-center gap-6 pt-2">
+              <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-[#0F2A5C]">
+                <input
+                  type="checkbox"
+                  checked={negativeMarking}
+                  onChange={(e) => setNegativeMarking(e.target.checked)}
+                  className="rounded border-[#E2E8F0] text-[#F97316] focus:ring-[#F97316] h-4 w-4"
+                />
+                <span>{t("Enable Negative Marking", "नकारात्मक अंकन सक्षम करें")}</span>
+              </label>
+
+              {negativeMarking && (
+                <div className="flex items-center gap-2">
+                  <label className="text-xs font-medium text-[#475569]">Penalty per wrong answer:</label>
+                  <Input
+                    type="number"
+                    step="0.25"
+                    min="0"
+                    max="5"
+                    value={negativeMarksPerWrong}
+                    onChange={(e) => setNegativeMarksPerWrong(Number(e.target.value) || 0)}
+                    className="w-20 h-8 text-xs"
+                  />
+                </div>
+              )}
+
+              <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-[#0F2A5C]">
+                <input
+                  type="checkbox"
+                  checked={certificateEnabled}
+                  onChange={(e) => setCertificateEnabled(e.target.checked)}
+                  className="rounded border-[#E2E8F0] text-[#166534] focus:ring-[#166534] h-4 w-4"
+                />
+                <span>{t("Issue Certificate on Pass", "उत्तीर्ण होने पर प्रमाणपत्र जारी करें")}</span>
+              </label>
+
               <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-[#0F2A5C]">
                 <input
                   type="checkbox"
@@ -527,17 +619,22 @@ export default function CreateQuizPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-2 border-b border-[#E2E8F0]">
             <div>
               <h2 className="text-lg font-bold text-[#0F2A5C]">
-                {t("Step 2: Questions & Answers", "चरण 2: प्रश्न और उत्तर")}
+                {t(`Step 2: Questions & Answers (${questions.length} / 30)`, `चरण 2: प्रश्न और उत्तर (${questions.length} / 30)`)}
               </h2>
               <p className="text-xs text-[#64748B]">
                 {t(
-                  "Add at least 1 question with 4 options and 1 correct answer",
-                  "कम से कम 1 प्रश्न 4 विकल्पों और 1 सही उत्तर के साथ जोड़ें"
+                  "Add 1 to 30 questions with 4 options and 1 correct answer",
+                  "1 से 30 प्रश्न 4 विकल्पों और 1 सही उत्तर के साथ जोड़ें"
                 )}
               </p>
             </div>
 
-            <Button variant="primary" size="sm" onClick={openAddQuestionModal}>
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={questions.length >= 30}
+              onClick={openAddQuestionModal}
+            >
               <Plus className="h-4 w-4 mr-1.5" />
               <span>{t("Add Question", "प्रश्न जोड़ें")}</span>
             </Button>
@@ -750,7 +847,7 @@ export default function CreateQuizPage() {
                   disabled={submitting}
                   onClick={() => handleSubmitQuiz("DRAFT")}
                 >
-                  {submitting ? t("Saving...", "सहेजा जा रहा है...") : t("Save Draft", "ड्राफ्ट सहेजें")}
+                  {submitting ? t("Saving...", "सहेजा जा रहा है...") : t("Save as Unlisted (Draft)", "अनलिस्टेड (ड्राफ्ट) सहेजें")}
                 </Button>
                 <Button
                   variant="primary"
@@ -977,5 +1074,19 @@ export default function CreateQuizPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function CreateQuizPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-[1000px] px-4 py-20 text-center text-[#475569]">
+          Loading quiz editor...
+        </div>
+      }
+    >
+      <CreateQuizContent />
+    </Suspense>
   );
 }

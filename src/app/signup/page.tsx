@@ -2,71 +2,90 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Building2, GraduationCap } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/lib/auth/session";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 
 export default function SignupPage() {
+  const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [registerAsInstitute, setRegisterAsInstitute] = useState(false);
+  const [organizationName, setOrganizationName] = useState("");
+  const [organizationPurpose, setOrganizationPurpose] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
+  const [needsEmailCheck, setNeedsEmailCheck] = useState(false);
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
 
-    const supabase = createClient();
-
-    // Sign up with Supabase Auth
-    const { data: authData, error: authError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          name,
-        },
-      },
-    });
-
-    if (authError) {
-      setError(authError.message);
+    if (registerAsInstitute && !organizationName.trim()) {
+      setError("Please enter your Organization / Institute Name.");
       setLoading(false);
       return;
     }
 
-    if (authData.user) {
-      // Create user record in our DB via API
-      const res = await fetch("/api/auth/register", {
+    try {
+      const res = await fetch("/api/auth/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          id: authData.user.id,
           name,
           email,
+          password,
+          registerAsInstitute,
+          organizationName,
+          organizationPurpose,
         }),
       });
 
+      const data = await res.json();
       if (!res.ok) {
-        const data = await res.json();
-        setError(data.error || "Failed to create user profile");
+        setError(data.error || "Failed to create account");
         setLoading(false);
         return;
       }
 
-      setSuccess(true);
-    }
+      if (data.requiresEmailVerification) {
+        setNeedsEmailCheck(true);
+        setLoading(false);
+        return;
+      }
 
-    setLoading(false);
+      window.dispatchEvent(new Event("qm-auth-changed"));
+      router.push(registerAsInstitute ? "/organization/dashboard" : "/dashboard");
+      router.refresh();
+    } catch {
+      setError("Network error while creating account. Please try again.");
+      setLoading(false);
+    }
   };
 
-  if (success) {
+  const handleGoogleSignup = async () => {
+    if (!isSupabaseConfigured()) {
+      setError("Google authentication requires live Supabase credentials in .env.");
+      return;
+    }
+    const supabase = createClient();
+    await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback?redirectTo=/dashboard`,
+      },
+    });
+  };
+
+  if (needsEmailCheck) {
     return (
-      <div className="mx-auto max-w-[400px] px-4 py-16">
+      <div className="mx-auto max-w-[420px] px-4 py-16">
         <Card>
           <CardContent className="p-6 text-center">
             <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#DCFCE7]">
@@ -84,10 +103,10 @@ export default function SignupPage() {
                 />
               </svg>
             </div>
-            <h2 className="text-lg font-bold text-[#0F2A5C] mb-2">
+            <h2 className="text-lg font-bold text-[#0F2A5C] dark:text-[#FAFAFA] mb-2">
               Check your email
             </h2>
-            <p className="text-sm text-[#475569] mb-4">
+            <p className="text-sm text-[#475569] dark:text-[#A1A1AA] mb-4">
               We&apos;ve sent a verification link to <strong>{email}</strong>.
               Please verify your email to continue.
             </p>
@@ -101,23 +120,37 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[400px] px-4 py-16">
+    <div className="mx-auto max-w-[460px] px-4 py-12">
       <Card>
         <CardHeader className="text-center">
+          <div className="mx-auto mb-2 inline-flex items-center gap-1.5 rounded-full bg-blue-50 dark:bg-blue-950/40 px-3 py-1 text-xs font-semibold text-[#2563EB] dark:text-blue-300">
+            {registerAsInstitute ? (
+              <>
+                <Building2 className="h-3.5 w-3.5 text-[#F97316]" />
+                <span>Teacher / Institute Registration</span>
+              </>
+            ) : (
+              <>
+                <GraduationCap className="h-3.5 w-3.5" />
+                <span>Student Registration</span>
+              </>
+            )}
+          </div>
           <CardTitle className="text-2xl">Create your account</CardTitle>
           <CardDescription>
-            Join Quizzy and start your learning journey.
+            Join Quiz Mania as a Student or register your Institute.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSignup} className="space-y-4">
             {error && (
-              <div className="rounded-[10px] bg-red-50 p-3 text-sm text-red-600">
+              <div className="rounded-[10px] bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 p-3 text-sm text-red-600 dark:text-red-300">
                 {error}
               </div>
             )}
+
             <div className="space-y-2">
-              <label className="text-sm font-medium text-[#0F2A5C]">
+              <label className="text-sm font-medium text-[#0F2A5C] dark:text-[#FAFAFA]">
                 Full name
               </label>
               <Input
@@ -128,8 +161,9 @@ export default function SignupPage() {
                 required
               />
             </div>
+
             <div className="space-y-2">
-              <label className="text-sm font-medium text-[#0F2A5C]">
+              <label className="text-sm font-medium text-[#0F2A5C] dark:text-[#FAFAFA]">
                 Email
               </label>
               <Input
@@ -140,8 +174,9 @@ export default function SignupPage() {
                 required
               />
             </div>
+
             <div className="space-y-2">
-              <label className="text-sm font-medium text-[#0F2A5C]">
+              <label className="text-sm font-medium text-[#0F2A5C] dark:text-[#FAFAFA]">
                 Password
               </label>
               <Input
@@ -153,16 +188,89 @@ export default function SignupPage() {
                 minLength={6}
               />
             </div>
+
+            {/* Optional Institute / Teacher Registration Checkbox */}
+            <label className="flex items-start gap-2.5 rounded-xl border border-[#E2E8F0] dark:border-[#27272A] bg-[#F8FAFC] dark:bg-[#18181B] p-3 cursor-pointer hover:border-[#F97316]/60 transition-colors">
+              <input
+                type="checkbox"
+                checked={registerAsInstitute}
+                onChange={(e) => setRegisterAsInstitute(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-[#CBD5E1] text-[#F97316] focus:ring-[#F97316]"
+              />
+              <div className="text-xs">
+                <span className="font-semibold text-[#0F2A5C] dark:text-[#FAFAFA] block">
+                  Register as an Organization / Institute
+                </span>
+                <span className="text-[#64748B] dark:text-[#A1A1AA]">
+                  Grants Teacher access to create quizzes, track cohorts, and represent your institute.
+                </span>
+              </div>
+            </label>
+
+            {registerAsInstitute && (
+              <div className="space-y-3 rounded-xl border border-[#FED7AA] dark:border-orange-900/50 bg-[#FFF7ED]/50 dark:bg-orange-950/20 p-3.5 animate-in fade-in">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-[#0F2A5C] dark:text-[#FAFAFA]">
+                    Organization / Institute Name *
+                  </label>
+                  <Input
+                    type="text"
+                    placeholder="e.g., Apex Science Academy"
+                    value={organizationName}
+                    onChange={(e) => setOrganizationName(e.target.value)}
+                    required={registerAsInstitute}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-[#0F2A5C] dark:text-[#FAFAFA]">
+                    Purpose (Optional)
+                  </label>
+                  <Input
+                    type="text"
+                    placeholder="e.g., Competitive Exam Coaching & Certification"
+                    value={organizationPurpose}
+                    onChange={(e) => setOrganizationPurpose(e.target.value)}
+                  />
+                </div>
+              </div>
+            )}
+
             <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? "Creating account..." : "Create account"}
+              {loading
+                ? "Creating account..."
+                : registerAsInstitute
+                ? "Register Teacher & Institute"
+                : "Create Student Account"}
             </Button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-[#475569]">
+          {!registerAsInstitute && (
+            <>
+              <div className="relative my-5">
+                <div className="absolute inset-0 flex items-center">
+                  <span className="w-full border-t border-[#E2E8F0] dark:border-[#27272A]" />
+                </div>
+                <div className="relative flex justify-center text-xs uppercase">
+                  <span className="bg-white dark:bg-[#121214] px-2 text-[#475569] dark:text-[#A1A1AA]">or</span>
+                </div>
+              </div>
+
+              <Button
+                variant="outline"
+                className="w-full"
+                onClick={handleGoogleSignup}
+                type="button"
+              >
+                Continue with Google
+              </Button>
+            </>
+          )}
+
+          <p className="mt-6 text-center text-sm text-[#475569] dark:text-[#A1A1AA]">
             Already have an account?{" "}
             <Link
               href="/login"
-              className="text-[#2563EB] hover:underline font-medium"
+              className="text-[#2563EB] dark:text-blue-400 hover:underline font-medium"
             >
               Sign in
             </Link>

@@ -10,8 +10,12 @@ datasource db {
 enum UserRole {
   LEARNER
   CREATOR
-  ORG_ADMIN
   SUPER_ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
 }
 
 enum OrgStatus {
@@ -31,16 +35,25 @@ enum QuizStatus {
   PUBLISHED
 }
 
-model User {
-  id        String   @id @default(uuid())
-  name      String
-  email     String   @unique
-  role      UserRole @default(LEARNER)
-  language  String   @default("en")
-  avatarUrl String?
-  createdAt DateTime @default(now())
+enum ApprovalStatus {
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+}
 
-  organizations Organization[]
+model User {
+  id        String     @id @default(uuid())
+  name      String
+  email     String     @unique
+  role      UserRole @default(LEARNER)
+  status    UserStatus @default(ACTIVE)
+  language  String     @default("en")
+  avatarUrl String?
+  orgId     String?
+  createdAt DateTime   @default(now())
+
+  organization  Organization?  @relation("OrgMembers", fields: [orgId], references: [id])
+  organizations Organization[] @relation("OrgCreator")
   quizzes       Quiz[]
   attempts      Attempt[]
   certificates  Certificate[]
@@ -55,36 +68,45 @@ model Organization {
   slug        String    @unique
   logo        String?
   description String?
+  purpose     String?
   status      OrgStatus @default(PENDING)
   createdById String
-  createdBy   User      @relation(fields: [createdById], references: [id])
+  createdBy   User      @relation("OrgCreator", fields: [createdById], references: [id])
   createdAt   DateTime  @default(now())
 
+  members User[] @relation("OrgMembers")
   quizzes Quiz[]
 
   @@map("organizations")
 }
 
 model Quiz {
-  id             String       @id @default(uuid())
-  titleEn        String
-  titleHi        String?
-  descriptionEn  String
-  descriptionHi  String?
-  subject        String
-  language       QuizLanguage @default(EN)
-  durationMinutes Int
-  passingPercent  Int          @default(50)
-  startAt        DateTime?
-  endAt          DateTime?
-  isChallenge    Boolean      @default(false)
-  isPartner      Boolean      @default(false)
-  status         QuizStatus   @default(DRAFT)
-  creatorId      String
-  creator        User         @relation(fields: [creatorId], references: [id])
-  orgId          String?
-  organization   Organization? @relation(fields: [orgId], references: [id])
-  createdAt      DateTime     @default(now())
+  id                    String         @id @default(uuid())
+  titleEn               String
+  titleHi               String?
+  descriptionEn         String
+  descriptionHi         String?
+  instructions          String?
+  subject               String
+  language              QuizLanguage   @default(EN)
+  durationMinutes       Int
+  passingPercent        Int            @default(50)
+  maxMarks              Int?
+  negativeMarking       Boolean        @default(false)
+  negativeMarksPerWrong Float          @default(0)
+  startAt               DateTime?
+  endAt                 DateTime?
+  isChallenge           Boolean        @default(false)
+  isPartner             Boolean        @default(false)
+  certificateEnabled    Boolean        @default(true)
+  status                QuizStatus     @default(DRAFT)
+  approvalStatus        ApprovalStatus @default(APPROVED)
+  rejectionReason       String?
+  creatorId             String
+  creator               User           @relation(fields: [creatorId], references: [id])
+  orgId                 String?
+  organization          Organization?  @relation(fields: [orgId], references: [id])
+  createdAt             DateTime       @default(now())
 
   questions    Question[]
   attempts     Attempt[]
@@ -95,32 +117,33 @@ model Quiz {
 }
 
 model Question {
-  id           String @id @default(uuid())
+  id           String  @id @default(uuid())
   quizId       String
-  quiz         Quiz   @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  quiz         Quiz    @relation(fields: [quizId], references: [id], onDelete: Cascade)
   textEn       String
   textHi       String?
-  options      Json   // Array of { text: string, textHi?: string }
+  options      Json
   correctIndex Int
-  marks        Int    @default(1)
+  marks        Int     @default(1)
   explanation  String?
 
   @@map("questions")
 }
 
 model Attempt {
-  id         String    @id @default(uuid())
-  userId     String
-  user       User      @relation(fields: [userId], references: [id])
-  quizId     String
-  quiz       Quiz      @relation(fields: [quizId], references: [id])
-  score      Int
-  total      Int
-  percentage Float
-  passed     Boolean
-  answers    Json      // Array of { questionId: string, selectedIndex: number, isCorrect: boolean }
-  startedAt  DateTime  @default(now())
-  finishedAt DateTime?
+  id               String    @id @default(uuid())
+  userId           String
+  user             User      @relation(fields: [userId], references: [id])
+  quizId           String
+  quiz             Quiz      @relation(fields: [quizId], references: [id])
+  score            Float
+  total            Float
+  percentage       Float
+  passed           Boolean
+  timeSpentSeconds Int       @default(0)
+  answers          Json
+  startedAt        DateTime  @default(now())
+  finishedAt       DateTime?
 
   certificate Certificate?
 
@@ -148,7 +171,7 @@ model Feedback {
   user      User     @relation(fields: [userId], references: [id])
   quizId    String
   quiz      Quiz     @relation(fields: [quizId], references: [id])
-  rating    Int      // 1-5
+  rating    Int
   comment   String
   createdAt DateTime @default(now())
 

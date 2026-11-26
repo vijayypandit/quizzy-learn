@@ -67,15 +67,9 @@ export function Footer() {
           {/* Resources & Partners */}
           <div className="space-y-3">
             <h4 className="text-sm font-semibold text-[#0F2A5C] dark:text-[#FAFAFA]">
-              {t("Organizations & Verify", "संगठन एवं सत्यापन")}
+              {t("Organizations", "संगठन")}
             </h4>
             <nav className="flex flex-col gap-2">
-              <Link
-                href="/verify"
-                className="text-sm text-[#475569] dark:text-[#A1A1AA] hover:text-[#2563EB] dark:hover:text-[#FAFAFA] transition-colors"
-              >
-                {t("Verify Certificate", "प्रमाणपत्र सत्यापित करें")}
-              </Link>
               <Link
                 href="/organization/register"
                 className="text-sm text-[#475569] dark:text-[#A1A1AA] hover:text-[#2563EB] dark:hover:text-[#FAFAFA] transition-colors"

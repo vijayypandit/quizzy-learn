@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAttempt } from "@/lib/data/db";
+import { getAuthenticatedUser } from "@/lib/auth/server-user";
 import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
@@ -11,12 +12,8 @@ export async function POST(
   try {
     const body = await request.json();
     const { userAnswers, timeSpentSeconds, startedAt, userId } = body;
-
-    logger.info("API:Attempt", `Submission received for quiz ${params.id}`, {
-      userId,
-      answersCount: Array.isArray(userAnswers) ? userAnswers.length : 0,
-      timeSpentSeconds,
-    });
+    const sessionUser = await getAuthenticatedUser(request);
+    const effectiveUserId = sessionUser?.id || userId;
 
     if (!Array.isArray(userAnswers)) {
       logger.warn("API:Attempt", "Invalid payload: userAnswers is not an array");
@@ -28,13 +25,13 @@ export async function POST(
 
     const attempt = await createAttempt({
       quizId: params.id,
-      userId,
+      userId: effectiveUserId,
       userAnswers,
       timeSpentSeconds: Number(timeSpentSeconds) || 0,
       startedAt,
     });
 
-    logger.info("API:Attempt", `Attempt graded successfully`, {
+    logger.info("API:Attempt", "Attempt graded successfully", {
       attemptId: attempt.id,
       score: attempt.score,
       percentage: attempt.percentage,

@@ -1,15 +1,25 @@
-import { NextResponse } from "next/server";
-import { getAdminOverview } from "@/lib/data/db";
+import { NextRequest, NextResponse } from "next/server";
+import { getAdminDashboardData } from "@/lib/data/analytics";
+import { getAuthenticatedUser } from "@/lib/auth/server-user";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
-    const overview = await getAdminOverview();
+    const user = await getAuthenticatedUser(request);
+    if (!user || user.role !== "SUPER_ADMIN") {
+      return NextResponse.json(
+        { error: "Forbidden: Admin access required." },
+        { status: 403 }
+      );
+    }
+
+    const overview = await getAdminDashboardData();
     return NextResponse.json(overview);
-  } catch {
+  } catch (error) {
+    console.error("Admin overview error:", error);
     return NextResponse.json(
-      { error: "Failed to fetch admin overview" },
+      { error: "Failed to load admin overview" },
       { status: 500 }
     );
   }
