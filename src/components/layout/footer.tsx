@@ -1,12 +1,42 @@
 "use client";
 
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import { Mail } from "lucide-react";
 import { useLanguage } from "@/context/language-context";
 
+interface FooterUser {
+  id: string;
+  role: string;
+}
+
 export function Footer() {
   const { t } = useLanguage();
+  const pathname = usePathname();
+  const [currentUser, setCurrentUser] = useState<FooterUser | null>(null);
+
+  const loadUser = useCallback(() => {
+    fetch("/api/auth/me")
+      .then((r) => (r.ok ? r.json() : { user: null }))
+      .then((d) => setCurrentUser(d.user || null))
+      .catch(() => setCurrentUser(null));
+  }, []);
+
+  useEffect(() => {
+    loadUser();
+  }, [loadUser, pathname]);
+
+  useEffect(() => {
+    const handler = () => loadUser();
+    window.addEventListener("qm-auth-changed", handler);
+    return () => window.removeEventListener("qm-auth-changed", handler);
+  }, [loadUser]);
+
+  const isTeacherOrAdmin =
+    currentUser?.role === "CREATOR" || currentUser?.role === "SUPER_ADMIN";
+  const isAdmin = currentUser?.role === "SUPER_ADMIN";
 
   return (
     <footer className="border-t border-[#E2E8F0] dark:border-[#27272A] bg-white dark:bg-[#09090B] transition-colors duration-300">
@@ -44,24 +74,30 @@ export function Footer() {
               >
                 {t("Marketplace", "मार्केटप्लेस")}
               </Link>
-              <Link
-                href="/create-quiz"
-                className="text-sm text-[#475569] dark:text-[#A1A1AA] hover:text-[#2563EB] dark:hover:text-[#FAFAFA] transition-colors"
-              >
-                {t("Create Quiz", "क्विज़ बनाएं")}
-              </Link>
+              {isTeacherOrAdmin && (
+                <Link
+                  href="/create-quiz"
+                  className="text-sm text-[#475569] dark:text-[#A1A1AA] hover:text-[#2563EB] dark:hover:text-[#FAFAFA] transition-colors"
+                >
+                  {t("Create Quiz", "क्विज़ बनाएं")}
+                </Link>
+              )}
               <Link
                 href="/dashboard"
                 className="text-sm text-[#475569] dark:text-[#A1A1AA] hover:text-[#2563EB] dark:hover:text-[#FAFAFA] transition-colors"
               >
-                {t("Learner Dashboard", "लर्नर डैशबोर्ड")}
+                {currentUser?.role === "LEARNER"
+                  ? t("My Progress", "मेरी प्रगति")
+                  : t("Dashboard", "डैशबोर्ड")}
               </Link>
-              <Link
-                href="/login"
-                className="text-sm text-[#475569] dark:text-[#A1A1AA] hover:text-[#2563EB] dark:hover:text-[#FAFAFA] transition-colors"
-              >
-                {t("Sign in", "साइन इन")}
-              </Link>
+              {!currentUser && (
+                <Link
+                  href="/login"
+                  className="text-sm text-[#475569] dark:text-[#A1A1AA] hover:text-[#2563EB] dark:hover:text-[#FAFAFA] transition-colors"
+                >
+                  {t("Sign in", "साइन इन")}
+                </Link>
+              )}
             </nav>
           </div>
 
@@ -78,17 +114,19 @@ export function Footer() {
                 {t("Register Organization", "संगठन पंजीकरण")}
               </Link>
               <Link
-                href="/dashboard"
+                href="/verify"
                 className="text-sm text-[#475569] dark:text-[#A1A1AA] hover:text-[#2563EB] dark:hover:text-[#FAFAFA] transition-colors"
               >
-                {t("Teacher / Student Dashboard", "शिक्षक / छात्र डैशबोर्ड")}
+                {t("Verify Certificate", "प्रमाणपत्र सत्यापित करें")}
               </Link>
-              <Link
-                href="/admin"
-                className="text-sm text-[#475569] dark:text-[#A1A1AA] hover:text-[#2563EB] dark:hover:text-[#FAFAFA] transition-colors"
-              >
-                {t("Admin Console", "व्यवस्थापक कंसोल")}
-              </Link>
+              {isAdmin && (
+                <Link
+                  href="/admin"
+                  className="text-sm text-[#475569] dark:text-[#A1A1AA] hover:text-[#2563EB] dark:hover:text-[#FAFAFA] transition-colors"
+                >
+                  {t("Admin Console", "व्यवस्थापक कंसोल")}
+                </Link>
+              )}
             </nav>
           </div>
 
@@ -105,12 +143,18 @@ export function Footer() {
                 <Mail className="h-3.5 w-3.5 shrink-0" />
                 <span>support@quizmania.com</span>
               </a>
-              <span className="text-sm text-[#475569] dark:text-[#A1A1AA]">
+              <Link
+                href="/privacy-policy"
+                className="text-sm text-[#475569] dark:text-[#A1A1AA] hover:text-[#2563EB] dark:hover:text-[#FAFAFA] transition-colors"
+              >
                 {t("Privacy Policy", "गोपनीयता नीति")}
-              </span>
-              <span className="text-sm text-[#475569] dark:text-[#A1A1AA]">
+              </Link>
+              <Link
+                href="/terms-of-service"
+                className="text-sm text-[#475569] dark:text-[#A1A1AA] hover:text-[#2563EB] dark:hover:text-[#FAFAFA] transition-colors"
+              >
                 {t("Terms of Service", "सेवा की शर्तें")}
-              </span>
+              </Link>
             </nav>
           </div>
         </div>

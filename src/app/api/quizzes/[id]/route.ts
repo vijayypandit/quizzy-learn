@@ -14,7 +14,33 @@ export async function GET(
     if (!quiz) {
       return NextResponse.json({ error: "Quiz not found" }, { status: 404 });
     }
-    return NextResponse.json({ quiz });
+    const user = await getAuthenticatedUser(request);
+    const canManageQuiz =
+      user?.role === "SUPER_ADMIN" ||
+      (user?.role === "CREATOR" &&
+        (quiz.creatorId === user.id || (user.orgId && quiz.orgId === user.orgId)));
+    if (
+      (quiz.status !== "PUBLISHED" ||
+        (quiz.approvalStatus !== undefined && quiz.approvalStatus !== "APPROVED")) &&
+      !canManageQuiz
+    ) {
+      return NextResponse.json({ error: "Quiz not found" }, { status: 404 });
+    }
+
+    if (canManageQuiz) {
+      return NextResponse.json({ quiz });
+    }
+    const publicQuiz = {
+      ...quiz,
+      questions: quiz.questions.map(({ id, textEn, textHi, options, marks }) => ({
+        id,
+        textEn,
+        textHi,
+        options,
+        marks,
+      })),
+    };
+    return NextResponse.json({ quiz: publicQuiz });
   } catch {
     return NextResponse.json(
       { error: "Internal server error" },
@@ -29,7 +55,13 @@ export async function PUT(
 ) {
   try {
     const user = await getAuthenticatedUser(request);
-    if (user && user.role === "LEARNER") {
+    if (!user) {
+      return NextResponse.json(
+        { error: "Authentication required." },
+        { status: 401 }
+      );
+    }
+    if (user.role === "LEARNER") {
       return NextResponse.json(
         { error: "Forbidden: Students cannot modify quizzes." },
         { status: 403 }
@@ -43,7 +75,7 @@ export async function PUT(
 
     const body = await request.json();
 
-    if (user && user.role === "CREATOR") {
+    if (user.role === "CREATOR") {
       const isOwner =
         existing.creatorId === user.id ||
         (user.orgId && existing.orgId === user.orgId);

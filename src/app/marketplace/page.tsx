@@ -20,6 +20,7 @@ import {
   Layers,
 } from "lucide-react";
 import { QuizCard, QuizRowItem, QuizCardData } from "@/components/quiz/quiz-card";
+import { getQuizStatus } from "@/lib/utils/date";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { useLanguage } from "@/context/language-context";
@@ -29,14 +30,17 @@ const SUBJECT_LIST = [
   "Open now",
   "Upcoming",
   "Rewards",
+  "Astronomy",
   "Biology",
   "Chemistry",
-  "Current Affairs",
-  "Geography",
+  "General Knowledge",
+  "General Knowledge of India",
+  "General Knowledge of Nepal",
   "GK",
-  "History",
-  "Polity",
-  "World Map",
+  "History of Nepal",
+  "Mathematics",
+  "Physics",
+  "Solar System",
 ];
 
 // Defined academic & competitive exam tracks for professional students
@@ -90,6 +94,10 @@ function MarketplaceContent() {
   const [sortBy, setSortBy] = useState<"newest" | "oldest">("newest");
   const [partnerOnly, setPartnerOnly] = useState(searchParams.get("partner") === "true");
 
+  // Dynamic counts for Subject Tabs (populated from initial unfiltered fetch to avoid duplicate API calls)
+  const [allQuizzesCount, setAllQuizzesCount] = useState<QuizCardData[]>([]);
+  const hasLoadedAllCountsRef = useRef(false);
+
   // Fetch quizzes from API
   useEffect(() => {
     async function fetchQuizzes() {
@@ -104,10 +112,34 @@ function MarketplaceContent() {
         queryParams.set("sort", sortBy);
         if (partnerOnly) queryParams.set("partner", "true");
 
+        const isUnfiltered =
+          !searchTerm.trim() &&
+          selectedSubject === "All" &&
+          selectedLanguage === "ALL" &&
+          !partnerOnly;
+
         const res = await fetch(`/api/quizzes?${queryParams.toString()}`);
         if (res.ok) {
           const data = await res.json();
-          setQuizzes(data.quizzes || []);
+          let list: QuizCardData[] = data.quizzes || [];
+          if (isUnfiltered) {
+            hasLoadedAllCountsRef.current = true;
+            setAllQuizzesCount(list);
+          } else if (!hasLoadedAllCountsRef.current) {
+            hasLoadedAllCountsRef.current = true;
+            fetch("/api/quizzes")
+              .then((r) => (r.ok ? r.json() : { quizzes: [] }))
+              .then((d) => setAllQuizzesCount(d.quizzes || []))
+              .catch(() => {});
+          }
+          if (selectedSubject === "Open now") {
+            list = list.filter((q) => getQuizStatus(q.startAt, q.endAt) === "open");
+          } else if (selectedSubject === "Upcoming") {
+            list = list.filter((q) => getQuizStatus(q.startAt, q.endAt) === "upcoming");
+          } else if (selectedSubject === "Rewards") {
+            list = list.filter((q) => q.isChallenge);
+          }
+          setQuizzes(list);
         }
       } catch (err) {
         console.error("Failed to fetch quizzes", err);
@@ -119,20 +151,11 @@ function MarketplaceContent() {
     fetchQuizzes();
   }, [searchTerm, selectedSubject, selectedLanguage, sortBy, partnerOnly]);
 
-  // Dynamic counts for Subject Tabs
-  const [allQuizzesCount, setAllQuizzesCount] = useState<QuizCardData[]>([]);
-  useEffect(() => {
-    fetch("/api/quizzes")
-      .then((r) => r.json())
-      .then((d) => setAllQuizzesCount(d.quizzes || []))
-      .catch(() => {});
-  }, []);
-
   const counts = useMemo(() => {
     const map: Record<string, number> = {
       "All": allQuizzesCount.length,
-      "Open now": allQuizzesCount.length,
-      "Upcoming": 0,
+      "Open now": allQuizzesCount.filter((q) => getQuizStatus(q.startAt, q.endAt) === "open").length,
+      "Upcoming": allQuizzesCount.filter((q) => getQuizStatus(q.startAt, q.endAt) === "upcoming").length,
       "Rewards": allQuizzesCount.filter((q) => q.isChallenge).length,
     };
 

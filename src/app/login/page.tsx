@@ -17,11 +17,19 @@ function LoginForm() {
   const [supabaseEnabled, setSupabaseEnabled] = useState(false);
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTo = searchParams.get("redirectTo") || "/";
+  const explicitRedirect = searchParams.get("redirectTo");
+  const safeRedirect =
+    explicitRedirect && explicitRedirect.startsWith("/") && !explicitRedirect.startsWith("//")
+      ? explicitRedirect
+      : null;
+  const authErrorParam = searchParams.get("error");
 
   useEffect(() => {
     setSupabaseEnabled(isSupabaseConfigured());
-  }, []);
+    if (authErrorParam === "auth_failed") {
+      setError("Authentication could not be completed. Please try signing in again.");
+    }
+  }, [authErrorParam]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,7 +51,13 @@ function LoginForm() {
       }
 
       window.dispatchEvent(new Event("qm-auth-changed"));
-      router.push(redirectTo);
+      const roleDestination =
+        data.user?.role === "SUPER_ADMIN"
+          ? "/admin"
+          : data.user?.role === "CREATOR"
+          ? "/dashboard"
+          : "/";
+      router.replace(safeRedirect && safeRedirect !== "/" ? safeRedirect : roleDestination);
       router.refresh();
     } catch {
       setError("Network error while signing in. Please try again.");
@@ -63,7 +77,9 @@ function LoginForm() {
     await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: `${window.location.origin}/auth/callback?redirectTo=${redirectTo}`,
+        redirectTo: `${window.location.origin}/auth/callback?redirectTo=${encodeURIComponent(
+          safeRedirect || "/"
+        )}`,
       },
     });
   };

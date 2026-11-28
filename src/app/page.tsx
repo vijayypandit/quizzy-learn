@@ -158,6 +158,9 @@ export default function HomePage() {
         setUserComment("");
         setUserEmail("");
         setFeedbackModalOpen(false);
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        toast(errData.error || t("Please sign in to submit feedback.", "प्रतिक्रिया देने के लिए साइन इन करें।"), "error");
       }
     } catch {
       toast(t("Failed to submit feedback", "प्रतिक्रिया सबमिट करने में विफल"), "error");

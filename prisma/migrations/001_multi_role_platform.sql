@@ -90,7 +90,7 @@ DROP POLICY IF EXISTS "users_insert_self" ON "public"."users";
 CREATE POLICY "users_insert_self" ON "public"."users"
   FOR INSERT WITH CHECK (
     id = (SELECT auth.uid())::text
-    AND role IN ('LEARNER', 'CREATOR', 'ORG_ADMIN')
+    AND role IN ('LEARNER', 'CREATOR')
   );
 
 DROP POLICY IF EXISTS "users_update_own_or_admin" ON "public"."users";
@@ -135,7 +135,7 @@ DROP POLICY IF EXISTS "quizzes_insert_teacher_or_admin" ON "public"."quizzes";
 CREATE POLICY "quizzes_insert_teacher_or_admin" ON "public"."quizzes"
   FOR INSERT WITH CHECK (
     "creatorId" = (SELECT auth.uid())::text
-    AND public.current_user_role() IN ('CREATOR', 'ORG_ADMIN', 'SUPER_ADMIN')
+    AND public.current_user_role() IN ('CREATOR', 'SUPER_ADMIN')
   );
 
 DROP POLICY IF EXISTS "quizzes_update_owner_or_admin" ON "public"."quizzes";

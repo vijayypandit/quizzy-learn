@@ -88,9 +88,12 @@ SUPABASE_SERVICE_ROLE_KEY="your-service-role-key"
 DATABASE_URL="postgresql://postgres:[PASSWORD]@db.[REF].supabase.co:5432/postgres?pgbouncer=true&connection_limit=1"
 DIRECT_URL="postgresql://postgres:[PASSWORD]@db.[REF].supabase.co:5432/postgres"
 
-NEXTAUTH_SECRET="your-secure-secret-key"
+NEXTAUTH_SECRET="replace-with-a-random-secret-at-least-32-characters-long"
 NEXTAUTH_URL="http://localhost:3000"
 ```
+The application requires a random `NEXTAUTH_SECRET` of at least 32 characters.
+Do not use a placeholder value. Local demo accounts and local authentication are
+development-only and are disabled in production.
 
 ### 4. Database Migrations & Seeding
 ```bash
@@ -98,6 +101,9 @@ npx prisma generate
 npx prisma db push
 node scripts/apply-migration-and-seed.js
 ```
+The migration script applies the RLS and role-consolidation migrations, then the
+profile-update hardening migration. Run it with the production database credentials
+before deploying the application.
 
 ### 5. Start Development Server
 ```bash

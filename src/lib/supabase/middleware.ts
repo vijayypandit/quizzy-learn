@@ -49,7 +49,7 @@ export async function updateSession(request: NextRequest) {
         if (!error && data?.user) {
           user = {
             id: data.user.id,
-            role: (data.user.user_metadata?.role as string) || "LEARNER",
+            role: "LEARNER",
           };
         }
       }
@@ -63,6 +63,7 @@ export async function updateSession(request: NextRequest) {
     "/dashboard",
     "/create-quiz",
     "/quiz/",
+    "/reports/",
     "/certificate/",
     "/admin",
   ];
@@ -89,6 +90,18 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
     url.searchParams.set("access", "denied");
+    return NextResponse.redirect(url);
+  }
+
+  if (user && (request.nextUrl.pathname === "/login" || request.nextUrl.pathname === "/signup")) {
+    const url = request.nextUrl.clone();
+    url.pathname =
+      user.role === "SUPER_ADMIN"
+        ? "/admin"
+        : user.role === "CREATOR"
+        ? "/dashboard"
+        : "/";
+    url.search = "";
     return NextResponse.redirect(url);
   }
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getStudentDashboardData, getTeacherDashboardData } from "@/lib/data/analytics";
 import { getAuthenticatedUser } from "@/lib/auth/server-user";
+import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
@@ -26,9 +27,12 @@ export async function GET(request: NextRequest) {
       teacherData,
     });
   } catch (error) {
-    console.error("Dashboard stats error:", error);
+    const traceId = logger.traceError("API:Dashboard:Stats", "Failed to load dashboard statistics", error, {
+      path: "/api/dashboard/stats",
+      method: "GET",
+    });
     return NextResponse.json(
-      { error: "Failed to load dashboard statistics" },
+      { error: "Failed to load dashboard statistics", traceId },
       { status: 500 }
     );
   }

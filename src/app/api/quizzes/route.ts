@@ -44,7 +44,13 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const user = await getAuthenticatedUser(request);
-    if (user && user.role === "LEARNER") {
+    if (!user) {
+      return NextResponse.json(
+        { error: "Authentication required." },
+        { status: 401 }
+      );
+    }
+    if (user.role === "LEARNER") {
       return NextResponse.json(
         { error: "Forbidden: Students cannot create quizzes." },
         { status: 403 }
@@ -67,7 +73,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Teachers cannot self-approve quizzes; Admins can publish directly as APPROVED
-    const isTeacher = user && user.role === "CREATOR";
+    const isTeacher = user.role === "CREATOR";
     const approvalStatus = isTeacher
       ? "PENDING_APPROVAL"
       : validationResult.data.approvalStatus || "APPROVED";
@@ -76,9 +82,9 @@ export async function POST(request: NextRequest) {
       {
         ...validationResult.data,
         approvalStatus,
-        orgId: user?.orgId ?? (validationResult.data.isPartner ? "org-vijay-classes-001" : null),
+        orgId: user.orgId ?? (validationResult.data.isPartner ? "org-vijay-classes-001" : null),
       },
-      user?.id || "creator-admin-001"
+      user.id
     );
 
     logger.info("API:Quizzes", "New quiz created successfully", {

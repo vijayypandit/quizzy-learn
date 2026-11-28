@@ -238,17 +238,17 @@ export default function CertificatePage({
 
             {/* CERTIFICATE HEADER */}
             <div className="relative z-10 flex items-center justify-between pt-2 px-4 sm:px-6 border-b border-[#E2E8F0]/80 pb-4">
-              {/* Logo Quizzy with checkmark */}
+              {/* Logo Quiz Mania with checkmark */}
               <div className="flex items-center gap-2">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#2563EB] text-white shadow-sm">
                   <CheckCircle2 className="h-5 w-5" />
                 </div>
                 <div>
                   <span className="text-xl sm:text-2xl font-black tracking-tight text-[#0F2A5C] block leading-none">
-                    Quizzy
+                    Quiz Mania
                   </span>
                   <span className="text-[10px] tracking-wider uppercase text-[#64748B] font-semibold">
-                    Global Learning Platform
+                    Assessment &amp; Certification Platform
                   </span>
                 </div>
               </div>
@@ -349,7 +349,7 @@ export default function CertificatePage({
                   Authorized Signature
                 </div>
                 <div className="text-[9px] text-[#64748B]">
-                  {certificate.organizationName || "Vijay Classes"} & Quizzy
+                  {certificate.organizationName || "Quiz Mania"} &amp; Quiz Mania
                 </div>
               </div>
             </div>

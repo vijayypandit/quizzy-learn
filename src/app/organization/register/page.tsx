@@ -84,9 +84,9 @@ export default function OrganizationRegisterPage() {
           </p>
 
           <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
-            <Link href="/organization/dashboard">
+            <Link href="/dashboard">
               <Button variant="secondary" size="sm">
-                {t("View Organization Dashboard", "संगठन डैशबोर्ड देखें")}
+                {t("View Dashboard", "डैशबोर्ड देखें")}
               </Button>
             </Link>
             <Link href="/">

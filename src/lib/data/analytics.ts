@@ -1,5 +1,6 @@
 import { prisma, isDbAvailable, markDbStatus } from "@/lib/prisma";
 import { globalStore, getQuizzes, QuizWithQuestions } from "./db";
+import { signAttemptReportPath } from "@/lib/security/report-url";
 
 export type ScheduleState = "LIVE" | "UPCOMING" | "EXPIRED";
 
@@ -35,11 +36,18 @@ export async function getStudentDashboardData(userId: string) {
 
   if (isDbAvailable()) {
     try {
-      const dbAttempts = await prisma.attempt.findMany({
-        where: { userId },
-        include: { quiz: true },
-        orderBy: { finishedAt: "desc" },
-      });
+      const [dbAttempts, dbCerts] = await Promise.all([
+        prisma.attempt.findMany({
+          where: { userId },
+          include: { quiz: true },
+          orderBy: { finishedAt: "desc" },
+        }),
+        prisma.certificate.findMany({
+          where: { userId },
+          include: { attempt: true, quiz: true, user: true },
+          orderBy: { issuedAt: "desc" },
+        }),
+      ]);
       if (dbAttempts.length > 0) {
         userAttempts = dbAttempts.map((a) => {
           const ans = (a.answers as unknown as Array<{ isCorrect: boolean; selectedIndex: number | null }>) || [];
@@ -66,11 +74,6 @@ export async function getStudentDashboardData(userId: string) {
         });
       }
 
-      const dbCerts = await prisma.certificate.findMany({
-        where: { userId },
-        include: { attempt: true, quiz: true, user: true },
-        orderBy: { issuedAt: "desc" },
-      });
       if (dbCerts.length > 0) {
         userCertificates = dbCerts.map((c) => ({
           id: c.id,
@@ -156,7 +159,10 @@ export async function getStudentDashboardData(userId: string) {
       availableQuizzesCount: liveAvailableCount,
     },
     availableQuizzes,
-    attempts: userAttempts,
+    attempts: userAttempts.map((a) => ({
+      ...a,
+      reportUrl: signAttemptReportPath(a.id, a.quizTitleEn),
+    })),
     certificates: userCertificates,
     charts: {
       performanceOverTime,
@@ -346,7 +352,10 @@ export async function getTeacherDashboardData(userId: string, role: string, orgI
       avgStudentPerformance,
     },
     quizzes: enrichedQuizzes,
-    participation,
+    participation: participation.map((p) => ({
+      ...p,
+      reportUrl: signAttemptReportPath(p.attemptId, p.quizTitle),
+    })),
     charts: {
       creationTrends,
       participationTrends,

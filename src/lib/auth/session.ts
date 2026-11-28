@@ -28,8 +28,12 @@ export function isSupabaseConfigured(): boolean {
   return true;
 }
 
-function getSecret(): string {
-  return process.env.NEXTAUTH_SECRET || "quiz-mania-dev-secret-change-in-production";
+export function getSessionSecret(): string {
+  const secret = process.env.NEXTAUTH_SECRET?.trim();
+  if (!secret || secret.length < 32 || /your-|placeholder|change-in-production/i.test(secret)) {
+    throw new Error("Configure NEXTAUTH_SECRET with a random value of at least 32 characters.");
+  }
+  return secret;
 }
 
 function toBase64Url(bytes: Uint8Array): string {
@@ -55,7 +59,7 @@ async function importHmacKey(): Promise<CryptoKey> {
   const enc = new TextEncoder();
   return crypto.subtle.importKey(
     "raw",
-    enc.encode(getSecret()),
+    enc.encode(getSessionSecret()),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign", "verify"]
@@ -95,8 +99,15 @@ export async function verifySessionToken(token: string | undefined): Promise<Ses
     if (!valid) return null;
 
     const decoded = new TextDecoder().decode(fromBase64Url(data));
-    const parsed = JSON.parse(decoded) as SessionUser & { exp?: number };
-    if (parsed.exp && parsed.exp < Math.floor(Date.now() / 1000)) {
+    const parsed = JSON.parse(decoded) as Partial<SessionUser> & { exp?: number };
+    if (
+      typeof parsed.id !== "string" ||
+      typeof parsed.name !== "string" ||
+      typeof parsed.email !== "string" ||
+      (parsed.role !== "LEARNER" && parsed.role !== "CREATOR" && parsed.role !== "SUPER_ADMIN") ||
+      typeof parsed.exp !== "number" ||
+      parsed.exp < Math.floor(Date.now() / 1000)
+    ) {
       return null;
     }
     return {

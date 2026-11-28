@@ -174,7 +174,7 @@ export default function TakeQuizPage({ params }: { params: { id: string } }) {
       const data = await res.json();
       localStorage.removeItem(storageKey);
       toast(t("Quiz submitted successfully!", "प्रश्नोत्तरी सफलतापूर्वक सबमिट की गई!"));
-      router.push(`/result/${data.attemptId}`);
+      router.push(data.reportUrl || "/dashboard");
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to submit quiz";
       toast(msg, "error");
@@ -439,7 +439,7 @@ export default function TakeQuizPage({ params }: { params: { id: string } }) {
               </ul>
             </div>
 
-            <Card className="p-6 sm:p-8 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm">
+            <div className="p-6 sm:p-8 bg-white dark:bg-[#121215] border border-[#E2E8F0] dark:border-[#27272A] rounded-2xl shadow-sm">
               {/* Question Header */}
               <div className="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-[#E2E8F0]">
                 <span className="text-xs font-bold uppercase tracking-wider text-[#2563EB]">
@@ -462,7 +462,7 @@ export default function TakeQuizPage({ params }: { params: { id: string } }) {
                 )}
               </div>
 
-              {/* Options as Radio Cards */}
+              {/* Options as Static Radio Cards */}
               <div className="space-y-3">
                 {currentQuestion.options.map((opt, optIdx) => {
                   const isSelected = currentSelectedOption === optIdx;
@@ -471,15 +471,15 @@ export default function TakeQuizPage({ params }: { params: { id: string } }) {
                     <div
                       key={optIdx}
                       onClick={() => handleSelectOption(optIdx)}
-                      className={`flex items-center gap-3.5 p-4 rounded-xl border cursor-pointer transition-all ${
+                      className={`flex items-center gap-3.5 p-4 rounded-xl border cursor-pointer transition-colors ${
                         isSelected
-                          ? "border-2 border-[#2563EB] bg-[#EFF6FF] text-[#0F2A5C] shadow-sm"
+                          ? "border-[#2563EB] ring-1 ring-[#2563EB] bg-[#EFF6FF] text-[#0F2A5C]"
                           : "border-[#E2E8F0] bg-white hover:border-[#2563EB] hover:bg-[#F8FAFC]"
                       }`}
                     >
                       {/* Radio Circle */}
                       <div
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-all ${
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
                           isSelected
                             ? "border-[#2563EB] bg-[#2563EB]"
                             : "border-[#CBD5E1] bg-white"
@@ -501,7 +501,7 @@ export default function TakeQuizPage({ params }: { params: { id: string } }) {
                   );
                 })}
               </div>
-            </Card>
+            </div>
 
             {/* 3. BOTTOM CONTROLS */}
             <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-[#E2E8F0]">
@@ -562,7 +562,7 @@ export default function TakeQuizPage({ params }: { params: { id: string } }) {
 
           {/* RIGHT: SIDEBAR PALETTE */}
           <div className="lg:col-span-4 space-y-4">
-            <Card className="p-5 bg-white border border-[#E2E8F0] rounded-2xl shadow-sm">
+            <div className="p-5 bg-white dark:bg-[#121215] border border-[#E2E8F0] dark:border-[#27272A] rounded-2xl shadow-sm">
               <h3 className="text-sm font-bold text-[#0F2A5C] mb-4 pb-2 border-b border-[#E2E8F0]">
                 {t("Question Palette", "प्रश्न पैलेट")}
               </h3>
@@ -626,7 +626,7 @@ export default function TakeQuizPage({ params }: { params: { id: string } }) {
                   {t("Submit Examination", "परीक्षा सबमिट करें")}
                 </Button>
               </div>
-            </Card>
+            </div>
           </div>
         </div>
       </div>

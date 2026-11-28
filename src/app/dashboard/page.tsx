@@ -102,7 +102,7 @@ function DashboardContent() {
           <p className="text-sm text-[#475569] dark:text-[#A1A1AA] mt-1">
             {isTeacher
               ? "Manage quizzes, monitor student participation, and track cohort analytics."
-              : "Track your quiz attempts, review answers, earn certificates, and monitor progress."}
+              : "Minimal overview of your performance analytics, attempt history, and earned certificates."}
           </p>
         </div>
 

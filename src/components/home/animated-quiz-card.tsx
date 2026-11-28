@@ -61,11 +61,11 @@ const SAMPLE_QUESTIONS = [
 
 export function AnimatedQuizCard() {
   const { t } = useLanguage();
+  const questions = SAMPLE_QUESTIONS;
   const [qIndex, setQIndex] = useState<number>(0);
-  const [selectedOption, setSelectedOption] = useState<number | null>(1);
+  const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [seconds, setSeconds] = useState<number>(298);
-  const [streakCount, setStreakCount] = useState<number>(5);
-  const [xpPoints, setXpPoints] = useState<number>(350);
+  const [streakCount, setStreakCount] = useState<number>(0);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -80,15 +80,14 @@ export function AnimatedQuizCard() {
     return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   };
 
-  const current = SAMPLE_QUESTIONS[qIndex];
-  const progressPct = Math.round(((qIndex + 1) / SAMPLE_QUESTIONS.length) * 100);
+  const current = questions[qIndex] || questions[0];
+  const progressPct = Math.round(((qIndex + 1) / questions.length) * 100);
   const selectedIsCorrect =
     selectedOption !== null && Boolean(current.options[selectedOption]?.isCorrect);
 
   const handleSelect = (idx: number) => {
     setSelectedOption(idx);
     if (current.options[idx]?.isCorrect) {
-      setXpPoints((p) => p + 50);
       setStreakCount((s) => s + 1);
     } else {
       setStreakCount(0);
@@ -96,38 +95,37 @@ export function AnimatedQuizCard() {
   };
 
   const handleNextQuestion = () => {
-    setQIndex((prev) => (prev + 1) % SAMPLE_QUESTIONS.length);
+    setQIndex((prev) => (prev + 1) % questions.length);
     setSelectedOption(null);
   };
 
   return (
-    <div className="relative w-full max-w-[460px] mx-auto rounded-2xl overflow-hidden border border-[#FED7AA]/55 border-b-4 border-b-[#FB923C]/40 dark:border-[#27272A] dark:border-b-[#F97316]/40 bg-white dark:bg-[#121214] shadow-[8px_10px_0_rgba(254,215,170,0.35),14px_18px_24px_-12px_rgba(249,115,22,0.16)] dark:shadow-[8px_10px_0_rgba(39,39,42,0.95),14px_18px_24px_-12px_rgba(0,0,0,0.85)] hover:shadow-[10px_12px_0_rgba(254,215,170,0.45),18px_22px_26px_-12px_rgba(249,115,22,0.22)] dark:hover:shadow-[10px_12px_0_rgba(39,39,42,1),18px_22px_26px_-12px_rgba(0,0,0,0.9)] hover:-translate-y-1.5 hover:rotate-[0.25deg] transition-all duration-300 ease-out [transform-style:preserve-3d]">
-      {/* Top dual-brand decorative gradient ribbon */}
-      <div className="h-1.5 w-full bg-gradient-to-r from-[#2563EB] via-[#3B82F6] to-[#F97316]" />
+    <div className="relative w-full max-w-[460px] mx-auto rounded-2xl overflow-hidden border border-[#E2E8F0] dark:border-[#27272A] bg-white dark:bg-[#121214] shadow-sm">
+      {/* Top subtle accent bar */}
+      <div className="h-1 w-full bg-[#2563EB]" />
 
       <div className="p-4 sm:p-5 space-y-3.5">
         {/* Compact Top Meta Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#E2E8F0] dark:border-[#27272A]">
           <div className="flex items-center gap-1.5">
             <span className="inline-flex items-center gap-1 rounded-full bg-[#EFF6FF] dark:bg-[#18181B] border border-[#DBEAFE] dark:border-blue-900/40 px-2.5 py-0.5 text-[11px] font-bold text-[#2563EB] dark:text-blue-400">
-              <Sparkles className="h-3 w-3 text-[#F97316] animate-spin" style={{ animationDuration: "6s" }} />
+              <Sparkles className="h-3 w-3 text-[#2563EB]" />
               <span>{t("Live Simulation", "लाइव सिमुलेशन")}</span>
             </span>
 
-            <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-800/60 px-2 py-0.5 text-[11px] font-bold text-[#EA580C] dark:text-orange-400">
-              <Flame className="h-3 w-3 fill-[#F97316] text-[#F97316]" />
-              <span>{streakCount}</span>
-            </span>
+            {streakCount > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                <Flame className="h-3 w-3 text-emerald-600" />
+                <span>{streakCount}</span>
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-2 text-[11px] font-mono font-bold tabular-nums">
             <div className="flex items-center gap-1 rounded-lg bg-[#F8FAFC] dark:bg-[#18181B] px-2 py-0.5 text-[#0F2A5C] dark:text-[#FAFAFA] border border-[#E2E8F0] dark:border-[#27272A]">
-              <Clock className="h-3 w-3 text-[#F97316]" />
+              <Clock className="h-3 w-3 text-[#2563EB]" />
               <span>{formatTimer(seconds)}</span>
             </div>
-            <span className="text-[#2563EB] dark:text-blue-400 bg-[#EFF6FF] dark:bg-[#18181B] border border-[#DBEAFE] dark:border-[#27272A] px-2 py-0.5 rounded-lg">
-              +{xpPoints} XP
-            </span>
           </div>
         </div>
 
@@ -135,7 +133,7 @@ export function AnimatedQuizCard() {
         <div>
           <div className="flex items-center justify-between text-[11px] font-semibold text-[#64748B] dark:text-[#A1A1AA] mb-1">
             <span>
-              {t(`Question 0${qIndex + 1} of 0${SAMPLE_QUESTIONS.length}`, `प्रश्न 0${qIndex + 1} / 0${SAMPLE_QUESTIONS.length}`)}
+              {t(`Question 0${qIndex + 1} of 0${questions.length}`, `प्रश्न 0${qIndex + 1} / 0${questions.length}`)}
             </span>
             <span className="text-[#2563EB] dark:text-blue-400 font-bold">{progressPct}%</span>
           </div>
@@ -164,12 +162,12 @@ export function AnimatedQuizCard() {
             const isCorrect = Boolean(opt.isCorrect);
 
             let cardStyle =
-              "border-[#E2E8F0] border-b-4 border-b-[#CBD5E1] dark:border-[#27272A] dark:border-b-[#3F3F46] bg-[#F8FAFC] dark:bg-[#18181B] text-[#475569] dark:text-[#E4E4E7] shadow-[0_3px_0_rgba(148,163,184,0.22)] hover:border-[#2563EB] hover:-translate-y-0.5 hover:shadow-[0_5px_0_rgba(37,99,235,0.16)] dark:hover:border-blue-500/50";
+              "border-[#E2E8F0] dark:border-[#27272A] bg-[#F8FAFC] dark:bg-[#18181B] text-[#475569] dark:text-[#E4E4E7] hover:border-[#2563EB] dark:hover:border-blue-500/50";
 
             if (isSelected) {
               cardStyle = isCorrect
-                ? "border-2 border-b-4 border-[#166534] border-b-[#14532D] dark:border-emerald-600 dark:border-b-emerald-800 bg-[#DCFCE7]/60 dark:bg-emerald-950/40 text-[#14532D] dark:text-emerald-300 shadow-[0_5px_0_rgba(22,101,52,0.18)] translate-y-[-1px]"
-                : "border-2 border-b-4 border-red-500 border-b-red-700 dark:border-red-400 dark:border-b-red-800 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 shadow-[0_5px_0_rgba(185,28,28,0.16)] translate-y-[-1px]";
+                ? "border-[#166534] ring-1 ring-[#166534] dark:border-emerald-600 bg-[#DCFCE7]/60 dark:bg-emerald-950/40 text-[#14532D] dark:text-emerald-300"
+                : "border-red-500 ring-1 ring-red-500 dark:border-red-400 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300";
             }
 
             return (
@@ -177,7 +175,7 @@ export function AnimatedQuizCard() {
                 key={opt.label}
                 type="button"
                 onClick={() => handleSelect(idx)}
-                className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition-all ${cardStyle}`}
+                className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition-colors ${cardStyle}`}
               >
                 <div
                   className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[11px] font-bold transition-all ${
@@ -220,7 +218,7 @@ export function AnimatedQuizCard() {
               <div>
                 <strong className="font-bold">
                   {selectedIsCorrect
-                    ? t("Correct! +50 XP", "सही उत्तर! +50 XP")
+                    ? t("Correct!", "सही उत्तर!")
                     : t("Not quite — try another option!", "सही नहीं — दूसरा विकल्प चुनें!")}
                 </strong>
                 {selectedIsCorrect && (

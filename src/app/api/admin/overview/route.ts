@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDashboardData } from "@/lib/data/analytics";
 import { getAuthenticatedUser } from "@/lib/auth/server-user";
+import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
@@ -17,9 +18,12 @@ export async function GET(request: NextRequest) {
     const overview = await getAdminDashboardData();
     return NextResponse.json(overview);
   } catch (error) {
-    console.error("Admin overview error:", error);
+    const traceId = logger.traceError("API:Admin:Overview", "Failed to load admin overview", error, {
+      path: "/api/admin/overview",
+      method: "GET",
+    });
     return NextResponse.json(
-      { error: "Failed to load admin overview" },
+      { error: "Failed to load admin overview", traceId },
       { status: 500 }
     );
   }

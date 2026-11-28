@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import Link from "next/link";
 import {
   BookOpen,
@@ -9,14 +9,16 @@ import {
   CheckCircle2,
   XCircle,
   Trophy,
-  Clock,
   ExternalLink,
   ArrowRight,
   BarChart3,
+  History,
+  ChevronDown,
+  ChevronUp,
+  MinusCircle,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { LiveCountdown, ApprovalBadge } from "@/components/quiz/live-countdown";
 import {
   AnalyticsBarChart,
   AnalyticsDoughnutChart,
@@ -60,6 +62,18 @@ export interface StudentDashboardPayload {
     passed: boolean;
     timeSpentSeconds: number;
     finishedAt: string;
+    reportUrl?: string;
+    answers?: Array<{
+      questionId: string;
+      questionTextEn: string;
+      selectedIndex: number | null;
+      selectedOptionText?: string | null;
+      correctIndex: number;
+      correctOptionText?: string;
+      isCorrect: boolean;
+      marksAwarded: number;
+      explanation?: string;
+    }>;
   }>;
   certificates: Array<{
     id: string;
@@ -77,12 +91,8 @@ export interface StudentDashboardPayload {
 }
 
 export function StudentDashboardView({ data }: { data: StudentDashboardPayload }) {
-  const [activeTab, setActiveTab] = useState<"available" | "history" | "analytics" | "certificates">("available");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "LIVE" | "UPCOMING" | "COMPLETED" | "EXPIRED">("ALL");
-
-  const filteredQuizzes = data.availableQuizzes.filter((q) =>
-    statusFilter === "ALL" ? true : q.displayStatus === statusFilter
-  );
+  const [activeTab, setActiveTab] = useState<"analytics" | "history" | "certificates">("analytics");
+  const [expandedAttemptId, setExpandedAttemptId] = useState<string | null>(null);
 
   const statCards = [
     { label: "Total Attempted", value: data.stats.totalAttempted, icon: BookOpen, color: "text-[#2563EB] bg-blue-50 dark:bg-blue-950/40" },
@@ -90,17 +100,17 @@ export function StudentDashboardView({ data }: { data: StudentDashboardPayload }
     { label: "Quizzes Failed", value: data.stats.totalFailed, icon: XCircle, color: "text-red-600 bg-red-50 dark:bg-red-950/40" },
     { label: "Average Score", value: `${data.stats.avgScore}%`, icon: TrendingUp, color: "text-[#F97316] bg-orange-50 dark:bg-orange-950/40" },
     { label: "Highest Score", value: `${data.stats.highestScore}%`, icon: Trophy, color: "text-amber-600 bg-amber-50 dark:bg-amber-950/40" },
-    { label: "Available Quizzes", value: data.stats.availableQuizzesCount, icon: Clock, color: "text-indigo-600 bg-indigo-50 dark:bg-indigo-950/40" },
+    { label: "Certificates", value: data.certificates.length, icon: Award, color: "text-indigo-600 bg-indigo-50 dark:bg-indigo-950/40" },
   ];
 
   return (
-    <div className="space-y-8">
-      {/* 6 Statistical Cards */}
+    <div className="space-y-6">
+      {/* 6 Minimal Statistical Cards */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
         {statCards.map((s) => {
           const Icon = s.icon;
           return (
-            <Card key={s.label} className="p-4 flex flex-col justify-between gap-3">
+            <Card key={s.label} className="p-4 flex flex-col justify-between gap-2.5">
               <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${s.color}`}>
                 <Icon className="h-4 w-4" />
               </div>
@@ -113,119 +123,39 @@ export function StudentDashboardView({ data }: { data: StudentDashboardPayload }
         })}
       </div>
 
-      {/* Navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-[#E2E8F0] dark:border-[#27272A] pb-3">
-        {[
-          { id: "available" as const, label: `Available Quizzes (${data.availableQuizzes.length})` },
-          { id: "history" as const, label: `Attempt History (${data.attempts.length})` },
-          { id: "analytics" as const, label: "Performance Analytics" },
-          { id: "certificates" as const, label: `Certificates (${data.certificates.length})` },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={`rounded-xl px-4 py-2 text-xs font-semibold transition-all ${
-              activeTab === tab.id
-                ? "bg-[#2563EB] text-white shadow-sm"
-                : "bg-white dark:bg-[#18181B] text-[#475569] dark:text-[#A1A1AA] border border-[#E2E8F0] dark:border-[#27272A] hover:bg-[#F8FAFC]"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Tab 1: Available Quizzes */}
-      {activeTab === "available" && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
-            {(["ALL", "LIVE", "UPCOMING", "COMPLETED", "EXPIRED"] as const).map((st) => (
+      {/* Minimal Navigation Tabs + Quick Marketplace CTA */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] dark:border-[#27272A] pb-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {[
+            { id: "analytics" as const, label: "Performance Analytics", icon: BarChart3 },
+            { id: "history" as const, label: `Attempt History (${data.attempts.length})`, icon: History },
+            { id: "certificates" as const, label: `Certificates (${data.certificates.length})`, icon: Award },
+          ].map((tab) => {
+            const TabIcon = tab.icon;
+            return (
               <button
-                key={st}
-                onClick={() => setStatusFilter(st)}
-                className={`rounded-full px-3 py-1 text-xs font-semibold transition-all ${
-                  statusFilter === st
-                    ? "bg-[#F97316] text-white"
-                    : "bg-[#F1F5F9] dark:bg-[#18181B] text-[#475569] dark:text-[#A1A1AA] hover:bg-[#E2E8F0]"
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-all ${
+                  activeTab === tab.id
+                    ? "bg-[#2563EB] text-white shadow-sm"
+                    : "bg-white dark:bg-[#18181B] text-[#475569] dark:text-[#A1A1AA] border border-[#E2E8F0] dark:border-[#27272A] hover:bg-[#F8FAFC]"
                 }`}
               >
-                {st === "ALL" ? "All" : st.charAt(0) + st.slice(1).toLowerCase()}
+                <TabIcon className="h-3.5 w-3.5" />
+                <span>{tab.label}</span>
               </button>
-            ))}
-          </div>
-
-          {filteredQuizzes.length === 0 ? (
-            <Card className="p-10 text-center text-sm text-[#64748B]">
-              No quizzes match this status filter.
-            </Card>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {filteredQuizzes.map((q) => {
-                const passingMarks = Math.ceil((q.maxMarks * q.passingPercent) / 100);
-                return (
-                  <Card key={q.id} className="p-5 flex flex-col justify-between gap-4">
-                    <div className="space-y-2.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="rounded-full bg-blue-50 dark:bg-blue-950/40 px-2.5 py-0.5 text-[11px] font-semibold text-[#2563EB] dark:text-blue-300">
-                          {q.subject}
-                        </span>
-                        <LiveCountdown startAt={q.startAt} endAt={q.endAt} />
-                      </div>
-                      <h3 className="text-base font-bold text-[#0F2A5C] dark:text-[#FAFAFA] line-clamp-2">
-                        {q.titleEn}
-                      </h3>
-                      <p className="text-xs text-[#64748B] dark:text-[#A1A1AA] line-clamp-2">
-                        {q.descriptionEn}
-                      </p>
-
-                      <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#F8FAFC] dark:bg-[#18181C] p-2.5 text-[11px]">
-                        <div>
-                          <span className="text-[#64748B]">Questions:</span>{" "}
-                          <strong className="text-[#0F2A5C] dark:text-white">{q.totalQuestions}</strong>
-                        </div>
-                        <div>
-                          <span className="text-[#64748B]">Max Marks:</span>{" "}
-                          <strong className="text-[#0F2A5C] dark:text-white">{q.maxMarks}</strong>
-                        </div>
-                        <div>
-                          <span className="text-[#64748B]">Passing:</span>{" "}
-                          <strong className="text-emerald-600">{passingMarks} ({q.passingPercent}%)</strong>
-                        </div>
-                        <div>
-                          <span className="text-[#64748B]">Duration:</span>{" "}
-                          <strong className="text-[#0F2A5C] dark:text-white">{q.durationMinutes}m</strong>
-                        </div>
-                      </div>
-
-                      {q.startAt && (
-                        <p className="text-[11px] text-[#64748B]">
-                          Start: {formatQuizDate(q.startAt)}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex items-center justify-between pt-3 border-t border-[#E2E8F0] dark:border-[#27272A]">
-                      <ApprovalBadge status={q.approvalStatus} />
-                      {q.scheduleStatus === "LIVE" ? (
-                        <Link href={`/quiz/${q.id}`}>
-                          <Button size="sm" className="h-8 text-xs">
-                            {q.displayStatus === "COMPLETED" ? "Retake Quiz" : "Start Quiz"}
-                            <ArrowRight className="h-3.5 w-3.5 ml-1" />
-                          </Button>
-                        </Link>
-                      ) : (
-                        <Button size="sm" variant="outline" disabled className="h-8 text-xs">
-                          {q.scheduleStatus === "UPCOMING" ? "Upcoming" : "Expired"}
-                        </Button>
-                      )}
-                    </div>
-                  </Card>
-                );
-              })}
-            </div>
-          )}
+            );
+          })}
         </div>
-      )}
+
+        <Link href="/marketplace">
+          <Button size="sm" variant="outline" className="text-xs">
+            Explore Quizzes in Marketplace
+            <ArrowRight className="h-3.5 w-3.5 ml-1" />
+          </Button>
+        </Link>
+      </div>
 
       {/* Tab 2: Attempted Quiz History */}
       {activeTab === "history" && (
@@ -252,40 +182,139 @@ export function StudentDashboardView({ data }: { data: StudentDashboardPayload }
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#27272A]">
-                  {data.attempts.map((a) => (
-                    <tr key={a.id} className="hover:bg-[#F8FAFC]/60 dark:hover:bg-[#18181B]/60">
-                      <td className="p-3.5 font-semibold text-[#0F2A5C] dark:text-[#FAFAFA]">
-                        {a.quizTitleEn}
-                      </td>
-                      <td className="p-3.5 text-[#64748B]">{formatQuizDate(a.finishedAt)}</td>
-                      <td className="p-3.5 font-semibold">
-                        {a.score} / {a.total}
-                      </td>
-                      <td className="p-3.5 font-bold text-[#2563EB]">{a.percentage}%</td>
-                      <td className="p-3.5">
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                            a.passed
-                              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
-                              : "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300"
-                          }`}
-                        >
-                          {a.passed ? "PASS" : "FAIL"}
-                        </span>
-                      </td>
-                      <td className="p-3.5 text-[#64748B]">
-                        {Math.floor(a.timeSpentSeconds / 60)}m {a.timeSpentSeconds % 60}s
-                      </td>
-                      <td className="p-3.5 text-right">
-                        <Link href={`/result/${a.id}`}>
-                          <Button size="sm" variant="outline" className="h-7 text-xs">
-                            View Result
-                            <ExternalLink className="h-3 w-3 ml-1" />
-                          </Button>
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
+                  {data.attempts.map((a) => {
+                    const isExpanded = expandedAttemptId === a.id;
+                    const ansList = a.answers || [];
+                    return (
+                      <Fragment key={a.id}>
+                        <tr className="hover:bg-[#F8FAFC]/60 dark:hover:bg-[#18181B]/60">
+                          <td className="p-3.5 font-semibold text-[#0F2A5C] dark:text-[#FAFAFA]">
+                            {a.quizTitleEn}
+                          </td>
+                          <td className="p-3.5 text-[#64748B]">{formatQuizDate(a.finishedAt)}</td>
+                          <td className="p-3.5 font-semibold">
+                            {a.score} / {a.total}
+                          </td>
+                          <td className="p-3.5 font-bold text-[#2563EB]">{a.percentage}%</td>
+                          <td className="p-3.5">
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                                a.passed
+                                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                  : "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300"
+                              }`}
+                            >
+                              {a.passed ? "PASS" : "FAIL"}
+                            </span>
+                          </td>
+                          <td className="p-3.5 text-[#64748B]">
+                            {Math.floor(a.timeSpentSeconds / 60)}m {a.timeSpentSeconds % 60}s
+                          </td>
+                          <td className="p-3.5 text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 text-xs"
+                                onClick={() =>
+                                  setExpandedAttemptId(isExpanded ? null : a.id)
+                                }
+                              >
+                                {isExpanded ? "Hide Questions" : `Review (${ansList.length})`}
+                                {isExpanded ? (
+                                  <ChevronUp className="h-3 w-3 ml-1" />
+                                ) : (
+                                  <ChevronDown className="h-3 w-3 ml-1" />
+                                )}
+                              </Button>
+                              <Link href={a.reportUrl || "/dashboard"}>
+                                <Button size="sm" variant="outline" className="h-7 text-xs">
+                                  Full Report
+                                  <ExternalLink className="h-3 w-3 ml-1" />
+                                </Button>
+                              </Link>
+                            </div>
+                          </td>
+                        </tr>
+                        {isExpanded && (
+                          <tr>
+                            <td colSpan={7} className="bg-[#F8FAFC] dark:bg-[#121215] p-4">
+                              {ansList.length === 0 ? (
+                                <p className="text-xs text-[#64748B]">
+                                  No question-level breakdown recorded for this attempt.
+                                </p>
+                              ) : (
+                                <div className="space-y-2.5">
+                                  {ansList.map((ans, idx) => (
+                                    <div
+                                      key={ans.questionId || idx}
+                                      className={`rounded-xl border p-3 text-xs space-y-1.5 ${
+                                        ans.isCorrect
+                                          ? "border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/20"
+                                          : ans.selectedIndex === null
+                                          ? "border-slate-200 dark:border-zinc-700 bg-white dark:bg-[#18181B]"
+                                          : "border-red-300 dark:border-red-800 bg-red-50/70 dark:bg-red-950/20"
+                                      }`}
+                                    >
+                                      <div className="flex items-center justify-between gap-2">
+                                        <span className="font-bold text-[#0F2A5C] dark:text-[#FAFAFA]">
+                                          Q{idx + 1}. {ans.questionTextEn}
+                                        </span>
+                                        {ans.isCorrect ? (
+                                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-900/50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 shrink-0">
+                                            <CheckCircle2 className="h-3 w-3" />
+                                            Correct (+{ans.marksAwarded})
+                                          </span>
+                                        ) : ans.selectedIndex === null ? (
+                                          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-zinc-800 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 shrink-0">
+                                            <MinusCircle className="h-3 w-3" />
+                                            Skipped (0)
+                                          </span>
+                                        ) : (
+                                          <span className="inline-flex items-center gap-1 rounded-full bg-red-100 dark:bg-red-900/50 px-2 py-0.5 text-[11px] font-bold text-red-700 dark:text-red-300 shrink-0">
+                                            <XCircle className="h-3 w-3" />
+                                            Wrong ({ans.marksAwarded})
+                                          </span>
+                                        )}
+                                      </div>
+
+                                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
+                                        <span
+                                          className={`inline-flex items-center gap-1 font-semibold ${
+                                            ans.isCorrect
+                                              ? "text-emerald-700 dark:text-emerald-300"
+                                              : ans.selectedIndex === null
+                                              ? "text-[#64748B]"
+                                              : "text-red-700 dark:text-red-300"
+                                          }`}
+                                        >
+                                          <ArrowRight className="h-3 w-3 shrink-0" />
+                                          Your Answer:{" "}
+                                          {ans.selectedOptionText || "Not Answered"}
+                                        </span>
+                                        {!ans.isCorrect && (
+                                          <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-300">
+                                            <ArrowRight className="h-3 w-3 shrink-0" />
+                                            Correct Answer: {ans.correctOptionText}
+                                          </span>
+                                        )}
+                                      </div>
+
+                                      {ans.explanation && (
+                                        <p className="text-[11px] text-[#475569] dark:text-[#A1A1AA]">
+                                          <strong>Explanation:</strong> {ans.explanation}
+                                        </p>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

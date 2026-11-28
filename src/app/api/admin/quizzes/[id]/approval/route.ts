@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { updateQuiz } from "@/lib/data/db";
 import { getAuthenticatedUser } from "@/lib/auth/server-user";
+import { logger } from "@/lib/logger";
 
 export async function PUT(
   request: NextRequest,
@@ -53,9 +54,12 @@ export async function PUT(
       { headers: { "Cache-Control": "no-store, max-age=0" } }
     );
   } catch (error) {
-    console.error("Quiz approval error:", error);
+    const traceId = logger.traceError("API:Admin:QuizApproval", "Failed to update quiz approval status", error, {
+      path: `/api/admin/quizzes/${params.id}/approval`,
+      method: "PUT",
+    });
     return NextResponse.json(
-      { error: "Failed to update quiz approval status" },
+      { error: "Failed to update quiz approval status", traceId },
       { status: 500 }
     );
   }

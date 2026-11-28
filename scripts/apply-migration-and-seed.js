@@ -4,14 +4,12 @@ const { PrismaClient } = require("@prisma/client");
 
 const prisma = new PrismaClient();
 
-async function run() {
-  console.log("1. Applying incremental SQL migration 001_multi_role_platform.sql...");
+async function applyMigration(filename) {
   const sql = fs.readFileSync(
-    path.join(process.cwd(), "prisma", "migrations", "001_multi_role_platform.sql"),
+    path.join(process.cwd(), "prisma", "migrations", filename),
     "utf8"
   );
 
-  // Split safely on semicolons outside $$ blocks
   const statements = [];
   let current = "";
   let inDollar = false;
@@ -34,9 +32,28 @@ async function run() {
   for (const stmt of statements) {
     await prisma.$executeRawUnsafe(stmt);
   }
-  console.log(`   Executed ${statements.length} SQL statements successfully.`);
+  console.log(`Applied ${filename} (${statements.length} statements).`);
+}
 
-  console.log("2. Seeding baseline users & organization safely (idempotent upsert)...");
+async function run() {
+  await applyMigration("001_multi_role_platform.sql");
+
+  const legacyRole = await prisma.$queryRawUnsafe(`
+    SELECT EXISTS (
+      SELECT 1
+      FROM pg_type t
+      JOIN pg_enum e ON e.enumtypid = t.oid
+      WHERE t.typname = 'UserRole' AND e.enumlabel = 'ORG_ADMIN'
+    ) AS has_legacy_org_admin
+  `);
+  if (legacyRole[0]?.has_legacy_org_admin) {
+    await applyMigration("002_consolidate_three_roles.sql");
+  } else {
+    console.log("Skipped 002_consolidate_three_roles.sql (already consolidated).");
+  }
+  await applyMigration("003_restrict_user_profile_updates.sql");
+
+  console.log("Seeding baseline users & organization safely (idempotent upsert)...");
   const seedUsers = [
     { id: "user-super-1", name: "System Admin", email: "admin@quizmania.com", role: "SUPER_ADMIN" },
     { id: "user-creator-1", name: "Vijay Classes Faculty", email: "faculty@vijayclasses.com", role: "CREATOR" },
@@ -78,7 +95,7 @@ async function run() {
   const policies = await prisma.$queryRawUnsafe(
     `SELECT tablename, count(*)::int as policy_count FROM pg_policies WHERE schemaname = 'public' GROUP BY tablename ORDER BY tablename`
   );
-  console.log("3. Verified RLS policies per table:");
+  console.log("Verified RLS policies per table:");
   console.table(policies);
 
   const userCount = await prisma.$queryRawUnsafe(`SELECT count(*)::int as c FROM public.users`);

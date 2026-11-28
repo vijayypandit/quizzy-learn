@@ -2,7 +2,6 @@
 
 import { useState, useEffect, Suspense, useCallback } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import {
   ShieldAlert,
   Check,
@@ -110,7 +109,6 @@ interface AdminOverviewData {
 }
 
 function AdminContent() {
-  const searchParams = useSearchParams();
   const { t } = useLanguage();
   const { toast } = useToast();
 
@@ -125,8 +123,7 @@ function AdminContent() {
       .finally(() => setAuthLoaded(true));
   }, []);
 
-  const userRole = searchParams.get("role") || sessionRole || "LEARNER";
-  const isAuthorized = userRole === "SUPER_ADMIN";
+  const isAuthorized = sessionRole === "SUPER_ADMIN";
 
   const [overview, setOverview] = useState<AdminOverviewData | null>(null);
   const [activeTab, setActiveTab] = useState<
@@ -156,7 +153,7 @@ function AdminContent() {
     }
   }, [authLoaded, isAuthorized, fetchOverview]);
 
-  if (!authLoaded && !searchParams.get("role")) {
+  if (!authLoaded) {
     return (
       <div className="mx-auto max-w-[500px] px-4 py-24 text-center text-sm text-[#475569]">
         Checking admin permissions...

@@ -1,4 +1,6 @@
+import { randomBytes } from "crypto";
 import { prisma, isDbAvailable, markDbStatus } from "@/lib/prisma";
+import { logger } from "@/lib/logger";
 import {
   SEED_QUIZZES,
   SEED_ORGANIZATION,
@@ -114,7 +116,15 @@ export const globalStore = globalThis as unknown as {
   attemptsStore?: Map<string, AttemptRecord>;
   certificatesStore?: Map<string, CertificateRecord>;
   organizationsStore?: Map<string, OrganizationRecord>;
-  usersStore?: Array<{ id: string; name: string; email: string; role: string; createdAt: string }>;
+  usersStore?: Array<{
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+    createdAt: string;
+    status?: string;
+    orgId?: string | null;
+  }>;
 };
 
 if (!globalStore.certificatesStore) {
@@ -275,10 +285,14 @@ export async function getQuizzes(params: QuizFilterParams = {}): Promise<QuizWit
             : !params.includeAllApprovals && !params.creatorId
             ? { approvalStatus: "APPROVED" }
             : {}),
-          ...(params.subject && params.subject !== "All" && params.subject !== "Open now" && params.subject !== "Rewards"
+          ...(params.subject &&
+          params.subject !== "All" &&
+          params.subject !== "Open now" &&
+          params.subject !== "Upcoming" &&
+          params.subject !== "Rewards"
             ? { subject: params.subject }
             : {}),
-          ...(params.isChallenge ? { isChallenge: true } : {}),
+          ...(params.subject === "Rewards" || params.isChallenge ? { isChallenge: true } : {}),
           ...(params.partnerOnly ? { isPartner: true } : {}),
           ...(params.creatorId ? { creatorId: params.creatorId } : {}),
         },
@@ -376,8 +390,9 @@ export async function getQuizzes(params: QuizFilterParams = {}): Promise<QuizWit
 
         return filtered;
       }
-    } catch {
+    } catch (err) {
       markDbStatus(false);
+      logger.traceError("DB", "Prisma query failed, falling back to memory store", err);
     }
   }
 
@@ -409,7 +424,7 @@ export async function getQuizzes(params: QuizFilterParams = {}): Promise<QuizWit
     );
   }
 
-  if (params.subject && params.subject !== "All" && params.subject !== "Open now" && params.subject !== "Rewards") {
+  if (params.subject && params.subject !== "All" && params.subject !== "Open now" && params.subject !== "Upcoming" && params.subject !== "Rewards") {
     quizzes = quizzes.filter(
       (q) => q.subject.toLowerCase() === params.subject?.toLowerCase()
     );
@@ -493,8 +508,9 @@ export async function getQuizById(id: string): Promise<QuizWithQuestions | null>
           })),
         };
       }
-    } catch {
+    } catch (err) {
       markDbStatus(false);
+      logger.traceError("DB", "Prisma query failed, falling back to memory store", err);
     }
   }
 
@@ -583,8 +599,9 @@ export async function createQuiz(
           },
         },
       });
-    } catch {
+    } catch (err) {
       markDbStatus(false);
+      logger.traceError("DB", "Prisma query failed, falling back to memory store", err);
     }
   }
 
@@ -639,8 +656,9 @@ export async function updateQuiz(
           ...(data.isPartner !== undefined ? { isPartner: data.isPartner } : {}),
         },
       });
-    } catch {
+    } catch (err) {
       markDbStatus(false);
+      logger.traceError("DB", "Prisma query failed, falling back to memory store", err);
     }
   }
 
@@ -664,8 +682,9 @@ export async function deleteQuestion(quizId: string, questionId: string): Promis
       await prisma.question.delete({
         where: { id: questionId },
       });
-    } catch {
+    } catch (err) {
       markDbStatus(false);
+      logger.traceError("DB", "Prisma query failed, falling back to memory store", err);
     }
   }
 
@@ -811,8 +830,9 @@ export async function createAttempt(input: {
           finishedAt: new Date(now),
         },
       });
-    } catch {
+    } catch (err) {
       markDbStatus(false);
+      logger.traceError("DB", "Prisma query failed, falling back to memory store", err);
     }
   }
 
@@ -859,8 +879,9 @@ export async function getAttemptById(attemptId: string): Promise<AttemptRecord |
           finishedAt: dbAttempt.finishedAt ? dbAttempt.finishedAt.toISOString() : new Date().toISOString(),
         };
       }
-    } catch {
+    } catch (err) {
       markDbStatus(false);
+      logger.traceError("DB", "Prisma query failed, falling back to memory store", err);
     }
   }
 
@@ -942,8 +963,9 @@ export async function getFeaturedOrganizations(): Promise<SeedOrganization[]> {
           createdById: o.createdById,
         }));
       }
-    } catch {
+    } catch (err) {
       markDbStatus(false);
+      logger.traceError("DB", "Prisma query failed, falling back to memory store", err);
     }
   }
 
@@ -979,9 +1001,9 @@ export async function createCertificate(
     return existing;
   }
 
-  // Generate code matching QZ-2026-XXXXX
-  const randomSuffix = Math.random().toString(36).substring(2, 7).toUpperCase();
-  const certificateCode = `QZ-2026-${randomSuffix}`;
+  // Generate high-entropy 12-char hex code to prevent enumeration (QM-2026-XXXXXXXXXXXX)
+  const randomSuffix = randomBytes(6).toString("hex").toUpperCase();
+  const certificateCode = `QM-2026-${randomSuffix}`;
   const certificateId = `cert-${Date.now()}-${randomSuffix}`;
   const now = new Date().toISOString();
   const qrUrl = `${baseUrl}/verify/${certificateCode}`;
@@ -1015,8 +1037,9 @@ export async function createCertificate(
           issuedAt: new Date(now),
         },
       });
-    } catch {
+    } catch (err) {
       markDbStatus(false);
+      logger.traceError("DB", "Prisma query failed, falling back to memory store", err);
     }
   }
 
@@ -1055,8 +1078,9 @@ export async function getCertificateById(idOrCode: string): Promise<CertificateR
           issuedAt: dbCert.issuedAt.toISOString(),
         };
       }
-    } catch {
+    } catch (err) {
       markDbStatus(false);
+      logger.traceError("DB", "Prisma query failed, falling back to memory store", err);
     }
   }
 
@@ -1122,8 +1146,9 @@ export async function registerOrganization(data: {
           createdById: orgRecord.createdById,
         },
       });
-    } catch {
+    } catch (err) {
       markDbStatus(false);
+      logger.traceError("DB", "Prisma query failed, falling back to memory store", err);
     }
   }
 
@@ -1145,8 +1170,9 @@ export async function updateOrganizationStatus(
         where: { id },
         data: { status },
       });
-    } catch {
+    } catch (err) {
       markDbStatus(false);
+      logger.traceError("DB", "Prisma query failed, falling back to memory store", err);
     }
   }
 

@@ -10,13 +10,12 @@ import {
   Check,
   Award,
   Target,
-  Calendar,
   Building2,
   CheckCircle2,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { formatQuizDate, getQuizStatus } from "@/lib/utils/date";
+import { getQuizStatus } from "@/lib/utils/date";
 import { useToast } from "@/context/toast-context";
 import { useLanguage } from "@/context/language-context";
 import { LiveCountdown } from "@/components/quiz/live-countdown";
@@ -184,9 +183,9 @@ export function QuizCard({ quiz }: QuizCardProps) {
         </div>
       )}
 
-      <div className="p-5 sm:p-6 pb-3">
+      <div className="p-4 pb-2.5">
         {/* Top Badges Row: Subject, Language, Status, Partner */}
-        <div className="flex flex-wrap items-center gap-2 mb-3 pr-6">
+        <div className="flex flex-wrap items-center gap-1.5 mb-2 pr-6">
           {/* Subject Pill with colored accent dot */}
           <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${theme.badgeBg} ${theme.badgeText}`}>
             <span className={`h-1.5 w-1.5 rounded-full ${theme.dot}`} />
@@ -223,12 +222,12 @@ export function QuizCard({ quiz }: QuizCardProps) {
         </div>
 
         {/* Title */}
-        <h3 className="text-base sm:text-lg font-bold text-[#0F2A5C] dark:text-[#FAFAFA] leading-snug mb-2 group-hover:text-[#2563EB] dark:group-hover:text-blue-400 transition-colors">
+        <h3 className="text-sm sm:text-base font-bold text-[#0F2A5C] dark:text-[#FAFAFA] leading-snug mb-1.5 group-hover:text-[#2563EB] dark:group-hover:text-blue-400 transition-colors">
           {title}
         </h3>
 
         {/* Description: 2 lines with expand toggle */}
-        <div className="text-xs sm:text-sm text-[#475569] dark:text-[#A1A1AA] mb-4 leading-relaxed">
+        <div className="text-xs text-[#475569] dark:text-[#A1A1AA] mb-3 leading-relaxed">
           <p className={expanded ? "" : "line-clamp-2"}>{description}</p>
           {description && description.length > 80 && (
             <button
@@ -241,7 +240,7 @@ export function QuizCard({ quiz }: QuizCardProps) {
         </div>
 
         {/* Professional Exam Specification Box (Metrics Dashboard) */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-[#18181C] border border-[#E2E8F0] dark:border-[#27272A] text-xs">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-2 rounded-xl bg-[#F8FAFC] dark:bg-[#18181C] border border-[#E2E8F0] dark:border-[#27272A] text-xs">
           {/* Duration */}
           <div className="flex flex-col">
             <span className="text-[10px] uppercase font-bold tracking-wider text-[#64748B] dark:text-[#71717A] flex items-center gap-1">
@@ -287,21 +286,12 @@ export function QuizCard({ quiz }: QuizCardProps) {
           </div>
         </div>
 
-        {/* Scheduled Start & End Timeline (Compact Badge) */}
-        {(quiz.startAt || quiz.endAt) && (
-          <div className="mt-3 flex items-center gap-2 text-[11px] text-[#64748B] dark:text-[#A1A1AA]">
-            <Calendar className="h-3 w-3 text-[#94A3B8]" />
-            <span className="truncate">
-              {t("Window:", "सत्र:")} {formatQuizDate(quiz.startAt)} – {formatQuizDate(quiz.endAt)}
-            </span>
-          </div>
-        )}
       </div>
 
       {/* Card Action Footer */}
       <div>
         <div className="border-t border-[#E2E8F0] dark:border-[#27272A]" />
-        <div className="p-4 sm:p-5 pt-3.5 flex items-center justify-between gap-3 bg-[#FCFDFE] dark:bg-[#141417]">
+        <div className="px-4 py-2.5 flex items-center justify-between gap-2 bg-[#FCFDFE] dark:bg-[#141417]">
           {/* Left: Quick Status or Accreditation */}
           <div className="flex items-center gap-1.5 text-xs text-[#64748B] dark:text-[#A1A1AA]">
             <CheckCircle2 className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />

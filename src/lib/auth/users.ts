@@ -54,15 +54,15 @@ export function createLocalUser(input: {
   password: string;
   role?: AuthRole;
 }): { user?: SessionUser; error?: string } {
+  if (process.env.NODE_ENV === "production") {
+    return { error: "Local authentication is disabled in production." };
+  }
   const normalizedEmail = input.email.trim().toLowerCase();
   if (findUserByEmail(normalizedEmail)) {
     return { error: "An account with this email already exists." };
   }
 
-  const allowedRole: AuthRole =
-    input.role === "CREATOR" || input.role === "SUPER_ADMIN"
-      ? input.role
-      : "LEARNER";
+  const allowedRole: AuthRole = input.role === "CREATOR" ? "CREATOR" : "LEARNER";
 
   const newUser: StoredAuthUser = {
     id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -88,6 +88,9 @@ export function authenticateLocalUser(
   email: string,
   password: string
 ): { user?: SessionUser; error?: string } {
+  if (process.env.NODE_ENV === "production") {
+    return { error: "Local authentication is disabled in production." };
+  }
   const user = findUserByEmail(email);
   if (!user || !user.passwordHash) {
     return { error: "Invalid email or password." };

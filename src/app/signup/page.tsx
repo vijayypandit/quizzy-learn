@@ -61,7 +61,7 @@ export default function SignupPage() {
       }
 
       window.dispatchEvent(new Event("qm-auth-changed"));
-      router.push(registerAsInstitute ? "/organization/dashboard" : "/dashboard");
+      router.replace(registerAsInstitute ? "/dashboard" : "/");
       router.refresh();
     } catch {
       setError("Network error while creating account. Please try again.");

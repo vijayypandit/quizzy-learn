@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
     if (isSupabaseConfigured()) {
       const supabase = createClient();
       const origin = request.nextUrl.origin;
-      const redirectAfterVerify = registerAsInstitute ? "/organization/dashboard" : "/dashboard";
+      const redirectAfterVerify = registerAsInstitute ? "/dashboard" : "/";
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
@@ -136,6 +136,7 @@ export async function POST(request: NextRequest) {
           sameSite: "lax",
           path: "/",
           maxAge: 60 * 60 * 24 * 7,
+          secure: process.env.NODE_ENV === "production",
         });
       }
 
@@ -143,6 +144,12 @@ export async function POST(request: NextRequest) {
     }
 
     // Local fallback when Supabase keys are placeholders
+    if (process.env.NODE_ENV === "production") {
+      return NextResponse.json(
+        { error: "Supabase authentication must be configured in production." },
+        { status: 503 }
+      );
+    }
     const { user, error } = createLocalUser({
       name,
       email,
@@ -177,6 +184,7 @@ export async function POST(request: NextRequest) {
       sameSite: "lax",
       path: "/",
       maxAge: 60 * 60 * 24 * 7,
+      secure: false,
     });
 
     logger.info("API:Auth:Signup", "Created user account", { email: user.email, role: user.role });

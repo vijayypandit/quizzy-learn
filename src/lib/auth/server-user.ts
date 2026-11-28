@@ -8,14 +8,15 @@ import {
 } from "./session";
 import { createClient } from "@/lib/supabase/server";
 import { prisma, isDbAvailable } from "@/lib/prisma";
+import { globalStore } from "@/lib/data/db";
 
 export interface AuthenticatedUser extends SessionUser {
   orgId?: string | null;
 }
 
 /**
- * Resolves the authenticated user on the server from either the signed qm-session cookie
- * or Supabase Auth cookies, enriched with DB role/orgId when available.
+ * Resolves the authenticated user from a signed session or Supabase Auth,
+ * using the database as the role and account-status authority.
  */
 export async function getAuthenticatedUser(
   request?: NextRequest
@@ -43,7 +44,7 @@ export async function getAuthenticatedUser(
           id: data.user.id,
           name: (data.user.user_metadata?.name as string) || data.user.email || "User",
           email: data.user.email || "",
-          role: (data.user.user_metadata?.role as SessionUser["role"]) || "LEARNER",
+          role: "LEARNER",
         };
       }
     } catch {
@@ -53,7 +54,9 @@ export async function getAuthenticatedUser(
 
   if (!sessionUser) return null;
 
-  // Enrich with authoritative DB role & orgId if DB is reachable
+  if (isSupabaseConfigured() && !isDbAvailable()) return null;
+
+  // Database profiles are authoritative for status, role, and organization membership.
   if (isDbAvailable()) {
     try {
       const dbUser =
@@ -67,20 +70,33 @@ export async function getAuthenticatedUser(
               select: { id: true, role: true, orgId: true, name: true, status: true },
             })
           : null);
-      if (dbUser) {
-        if (dbUser.status === "SUSPENDED") return null;
-        return {
-          ...sessionUser,
-          id: dbUser.id,
-          name: dbUser.name || sessionUser.name,
-          role: dbUser.role,
-          orgId: dbUser.orgId,
-        };
-      }
+      if (!dbUser || dbUser.status === "SUSPENDED") return null;
+      return {
+        ...sessionUser,
+        id: dbUser.id,
+        name: dbUser.name || sessionUser.name,
+        role: dbUser.role,
+        orgId: dbUser.orgId,
+      };
     } catch {
-      // Fallback to verified token claims
+      return null;
     }
   }
 
-  return sessionUser;
+  if (isSupabaseConfigured()) return null;
+
+  const localUser = globalStore.usersStore?.find((user) => user.id === sessionUser!.id);
+  if (!localUser || localUser.status === "SUSPENDED") return null;
+  if (
+    localUser.role !== "LEARNER" &&
+    localUser.role !== "CREATOR" &&
+    localUser.role !== "SUPER_ADMIN"
+  ) {
+    return null;
+  }
+  return {
+    ...sessionUser,
+    name: localUser.name || sessionUser.name,
+    role: localUser.role,
+  };
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createAttempt } from "@/lib/data/db";
+import { createAttempt, getQuizById } from "@/lib/data/db";
 import { getAuthenticatedUser } from "@/lib/auth/server-user";
+import { signAttemptReportPath } from "@/lib/security/report-url";
 import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
@@ -10,10 +11,25 @@ export async function POST(
   { params }: { params: { id: string } }
 ) {
   try {
-    const body = await request.json();
-    const { userAnswers, timeSpentSeconds, startedAt, userId } = body;
     const sessionUser = await getAuthenticatedUser(request);
-    const effectiveUserId = sessionUser?.id || userId;
+    if (!sessionUser) {
+      return NextResponse.json(
+        { error: "Authentication required to submit an attempt." },
+        { status: 401 }
+      );
+    }
+
+    const quiz = await getQuizById(params.id);
+    if (
+      !quiz ||
+      quiz.status !== "PUBLISHED" ||
+      (quiz.approvalStatus !== undefined && quiz.approvalStatus !== "APPROVED")
+    ) {
+      return NextResponse.json({ error: "Quiz not found" }, { status: 404 });
+    }
+
+    const body = await request.json();
+    const { userAnswers, timeSpentSeconds, startedAt } = body;
 
     if (!Array.isArray(userAnswers)) {
       logger.warn("API:Attempt", "Invalid payload: userAnswers is not an array");
@@ -25,7 +41,7 @@ export async function POST(
 
     const attempt = await createAttempt({
       quizId: params.id,
-      userId: effectiveUserId,
+      userId: sessionUser.id,
       userAnswers,
       timeSpentSeconds: Number(timeSpentSeconds) || 0,
       startedAt,
@@ -38,7 +54,8 @@ export async function POST(
       passed: attempt.passed,
     });
 
-    return NextResponse.json({ attemptId: attempt.id, attempt }, { status: 201 });
+    const reportUrl = signAttemptReportPath(attempt.id, attempt.quizTitleEn);
+    return NextResponse.json({ attemptId: attempt.id, reportUrl, attempt }, { status: 201 });
   } catch (error) {
     logger.error("API:Attempt", `Error creating attempt for quiz ${params.id}`, error);
     return NextResponse.json(

@@ -99,7 +99,7 @@ export function Header() {
               className="text-sm font-medium text-[#475569] dark:text-[#A1A1AA] hover:text-[#2563EB] dark:hover:text-[#FAFAFA] transition-colors"
             >
               {currentUser?.role === "LEARNER"
-                ? t("My Reports", "मेरी रिपोर्ट")
+                ? t("My Progress", "मेरी प्रगति")
                 : t("Dashboard", "डैशबोर्ड")}
             </Link>
             {isAdmin && (
@@ -209,7 +209,7 @@ export function Header() {
             >
               <LayoutDashboard className="h-4 w-4 text-[#2563EB] dark:text-[#60A5FA]" />
               {currentUser?.role === "LEARNER"
-                ? t("Student Reports", "छात्र रिपोर्ट")
+                ? t("My Progress", "मेरी प्रगति")
                 : t("Dashboard", "डैशबोर्ड")}
             </Link>
             {isAdmin && (

@@ -83,6 +83,7 @@ export interface TeacherDashboardPayload {
     percentage: number;
     passed: boolean;
     timeSpentSeconds: number;
+    reportUrl?: string;
   }>;
   charts: {
     creationTrends: Array<{ date: string; count: number }>;
@@ -805,7 +806,7 @@ export function TeacherDashboardView({
                           {Math.floor(p.timeSpentSeconds / 60)}m {p.timeSpentSeconds % 60}s
                         </td>
                         <td className="p-3.5 text-right">
-                          <Link href={`/result/${p.attemptId}`}>
+                          <Link href={p.reportUrl || "/dashboard"}>
                             <Button size="sm" variant="outline" className="h-7 text-xs">
                               View Report
                               <ExternalLink className="h-3 w-3 ml-1" />

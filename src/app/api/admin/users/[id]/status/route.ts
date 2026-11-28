@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma, isDbAvailable, markDbStatus } from "@/lib/prisma";
 import { globalStore } from "@/lib/data/db";
 import { getAuthenticatedUser } from "@/lib/auth/server-user";
+import { logger } from "@/lib/logger";
 
 export async function PUT(
   request: NextRequest,
@@ -44,9 +45,12 @@ export async function PUT(
 
     return NextResponse.json({ ok: true, id: params.id, status });
   } catch (error) {
-    console.error("User status update error:", error);
+    const traceId = logger.traceError("API:Admin:UserStatus", "Failed to update user status", error, {
+      path: `/api/admin/users/${params.id}/status`,
+      method: "PUT",
+    });
     return NextResponse.json(
-      { error: "Failed to update user status" },
+      { error: "Failed to update user status", traceId },
       { status: 500 }
     );
   }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { updateOrganizationStatus } from "@/lib/data/db";
+import { getAuthenticatedUser } from "@/lib/auth/server-user";
 
 export const dynamic = "force-dynamic";
 
@@ -8,6 +9,14 @@ export async function PUT(
   { params }: { params: { id: string } }
 ) {
   try {
+    const user = await getAuthenticatedUser(request);
+    if (!user || user.role !== "SUPER_ADMIN") {
+      return NextResponse.json(
+        { error: "Forbidden: Admin access required." },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json();
     const { status } = body;
 

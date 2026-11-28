@@ -29,10 +29,11 @@ export function isDbAvailable(): boolean {
     return false;
   }
 
-  // Circuit breaker: if recent connection attempt failed, pause DB attempts for 60 seconds
+  // Circuit breaker: only pause briefly (3s) on connection failure so a single transient error
+  // never causes 60s of 404s for real database quizzes.
   if (
     globalForPrisma.dbHealthy === false &&
-    Date.now() - (globalForPrisma.lastHealthCheck || 0) < 60000
+    Date.now() - (globalForPrisma.lastHealthCheck || 0) < 3000
   ) {
     return false;
   }
