@@ -150,8 +150,8 @@ export function CertificatePDFDoc({ data }: { data: PDFCertificateData }) {
                 </Text>
               </View>
               <View style={{ alignItems: "flex-end" }}>
-                <Text style={styles.orgText}>{data.organizationName || "Vijay Classes"}</Text>
-                <Text style={{ fontSize: 8, color: "#166534" }}>Certified Partner</Text>
+                <Text style={styles.orgText}>{data.organizationName || "Quiz Mania"}</Text>
+                <Text style={{ fontSize: 8, color: "#166534" }}>Verified issuer</Text>
               </View>
             </View>
 
@@ -179,7 +179,7 @@ export function CertificatePDFDoc({ data }: { data: PDFCertificateData }) {
               <View style={styles.signatureBlock}>
                 <View style={styles.signatureLine} />
                 <Text style={styles.signatureTitle}>Authorized Signature</Text>
-                <Text style={styles.metaLeft}>Academic Director, {data.organizationName || "Vijay Classes"}</Text>
+                <Text style={styles.metaLeft}>Issued by {data.organizationName || "Quiz Mania"}</Text>
               </View>
             </View>
           </View>

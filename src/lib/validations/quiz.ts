@@ -66,10 +66,11 @@ export const QuizBasicSchema = z.object({
   negativeMarking: z.boolean().default(false),
   negativeMarksPerWrong: z.coerce.number().min(0).max(10).default(0),
   certificateEnabled: z.boolean().default(true),
-  startAt: z.string().nullable().optional(),
-  endAt: z.string().nullable().optional(),
+  startAt: z.string().datetime({ offset: true }).nullable().optional(),
+  endAt: z.string().datetime({ offset: true }).nullable().optional(),
   isChallenge: z.boolean().default(false),
   isPartner: z.boolean().default(false),
+  orgId: z.string().nullable().optional(),
 });
 
 export const QuizCreateSchema = QuizBasicSchema.extend({
@@ -79,6 +80,10 @@ export const QuizCreateSchema = QuizBasicSchema.extend({
     .array(QuestionSchema)
     .min(1, "Quiz must contain at least 1 question")
     .max(30, "Quiz cannot exceed 30 questions"),
+});
+
+export const QuizUpdateSchema = QuizCreateSchema.partial().extend({
+  orgId: z.string().nullable().optional(),
 });
 
 export type QuizBasicFormValues = z.infer<typeof QuizBasicSchema>;

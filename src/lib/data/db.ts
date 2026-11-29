@@ -1,4 +1,5 @@
 import { randomBytes } from "crypto";
+import { Prisma } from "@prisma/client";
 import { prisma, isDbAvailable, markDbStatus } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import {
@@ -9,6 +10,7 @@ import {
   SeedFeedback,
 } from "./seed-data";
 import { QuizCreateFormValues, QuestionFormValues } from "@/lib/validations/quiz";
+import { MAX_QUIZ_ATTEMPTS } from "@/lib/security/quiz-attempt-session";
 
 export interface QuizFilterParams {
   search?: string;
@@ -53,6 +55,7 @@ export interface AttemptAnswerDetail {
 
 export interface AttemptRecord {
   id: string;
+  submissionKey?: string;
   userId: string;
   quizId: string;
   quizTitleEn: string;
@@ -86,6 +89,13 @@ export interface CertificateRecord {
   certificateCode: string; // QZ-2026-XXXXX
   qrUrl: string;
   issuedAt: string;
+}
+
+export class AttemptLimitReachedError extends Error {
+  constructor() {
+    super(`You have reached the limit of ${MAX_QUIZ_ATTEMPTS} attempts for this quiz.`);
+    this.name = "AttemptLimitReachedError";
+  }
 }
 
 export interface OrganizationMember {
@@ -290,10 +300,12 @@ export async function getQuizzes(params: QuizFilterParams = {}): Promise<QuizWit
           params.subject !== "Open now" &&
           params.subject !== "Upcoming" &&
           params.subject !== "Rewards"
-            ? { subject: params.subject }
+            ? { subject: { equals: params.subject.trim(), mode: "insensitive" } }
             : {}),
           ...(params.subject === "Rewards" || params.isChallenge ? { isChallenge: true } : {}),
-          ...(params.partnerOnly ? { isPartner: true } : {}),
+          ...(params.partnerOnly
+            ? { OR: [{ isPartner: true }, { orgId: { not: null } }] }
+            : {}),
           ...(params.creatorId ? { creatorId: params.creatorId } : {}),
         },
         include: {
@@ -308,7 +320,7 @@ export async function getQuizzes(params: QuizFilterParams = {}): Promise<QuizWit
         },
       });
 
-      if (dbQuizzes && dbQuizzes.length > 0) {
+      if (dbQuizzes) {
         let filtered: QuizWithQuestions[] = dbQuizzes.map((q) => {
           const raw = q as typeof q & {
             questions?: Array<{
@@ -391,7 +403,7 @@ export async function getQuizzes(params: QuizFilterParams = {}): Promise<QuizWit
         return filtered;
       }
     } catch (err) {
-      markDbStatus(false);
+      markDbStatus(false, err);
       logger.traceError("DB", "Prisma query failed, falling back to memory store", err);
     }
   }
@@ -444,7 +456,7 @@ export async function getQuizzes(params: QuizFilterParams = {}): Promise<QuizWit
   }
 
   if (params.partnerOnly) {
-    quizzes = quizzes.filter((q) => q.isPartner);
+    quizzes = quizzes.filter((q) => q.isPartner || Boolean(q.orgId));
   }
 
   if (params.sort === "oldest") {
@@ -509,7 +521,7 @@ export async function getQuizById(id: string): Promise<QuizWithQuestions | null>
         };
       }
     } catch (err) {
-      markDbStatus(false);
+      markDbStatus(false, err);
       logger.traceError("DB", "Prisma query failed, falling back to memory store", err);
     }
   }
@@ -521,6 +533,10 @@ export async function createQuiz(
   data: QuizCreateFormValues & { approvalStatus?: "PENDING_APPROVAL" | "APPROVED" | "REJECTED"; orgId?: string | null },
   creatorId = "creator-admin-001"
 ): Promise<QuizWithQuestions> {
+  if (process.env.NODE_ENV === "production" && !isDbAvailable()) {
+    throw new Error("Quiz storage is unavailable.");
+  }
+
   const quizId = `quiz-${Date.now()}`;
   const now = new Date().toISOString();
 
@@ -555,7 +571,10 @@ export async function createQuiz(
     isPartner: data.isPartner,
     status: data.status,
     creatorId,
-    orgId: data.orgId !== undefined ? data.orgId : data.isPartner ? "org-vijay-classes-001" : null,
+    orgId: data.orgId ?? null,
+    organizationName: data.orgId
+      ? globalStore.organizationsStore?.get(data.orgId)?.name || null
+      : null,
     createdAt: now,
     questions: formattedQuestions,
   };
@@ -600,8 +619,9 @@ export async function createQuiz(
         },
       });
     } catch (err) {
-      markDbStatus(false);
-      logger.traceError("DB", "Prisma query failed, falling back to memory store", err);
+      markDbStatus(false, err);
+      logger.traceError("DB", "Quiz creation failed", err);
+      if (process.env.NODE_ENV === "production") throw err;
     }
   }
 
@@ -614,6 +634,7 @@ export async function updateQuiz(
   data: Partial<QuizCreateFormValues> & {
     approvalStatus?: "PENDING_APPROVAL" | "APPROVED" | "REJECTED";
     rejectionReason?: string | null;
+    orgId?: string | null;
   }
 ): Promise<QuizWithQuestions | null> {
   const existing = await getQuizById(id);
@@ -627,38 +648,73 @@ export async function updateQuiz(
   const updated: QuizWithQuestions = {
     ...existing,
     ...data,
+    organizationName:
+      data.orgId !== undefined
+        ? data.orgId
+          ? globalStore.organizationsStore?.get(data.orgId)?.name || null
+          : null
+        : existing.organizationName,
     totalQuestions: updatedQuestions.length,
     maxMarks: updatedQuestions.reduce((acc, q) => acc + (q.marks || 1), 0),
     questions: updatedQuestions,
   };
 
+  if (process.env.NODE_ENV === "production" && !isDbAvailable()) {
+    throw new Error("Quiz storage is unavailable.");
+  }
+
   if (isDbAvailable()) {
     try {
-      await prisma.quiz.update({
-        where: { id },
-        data: {
-          ...(data.titleEn ? { titleEn: data.titleEn } : {}),
-          ...(data.titleHi !== undefined ? { titleHi: data.titleHi } : {}),
-          ...(data.descriptionEn ? { descriptionEn: data.descriptionEn } : {}),
-          ...(data.descriptionHi !== undefined ? { descriptionHi: data.descriptionHi } : {}),
-          ...(data.instructions !== undefined ? { instructions: data.instructions } : {}),
-          ...(data.subject ? { subject: data.subject } : {}),
-          ...(data.language ? { language: data.language } : {}),
-          ...(data.durationMinutes ? { durationMinutes: data.durationMinutes } : {}),
-          ...(data.passingPercent ? { passingPercent: data.passingPercent } : {}),
-          ...(data.negativeMarking !== undefined ? { negativeMarking: data.negativeMarking } : {}),
-          ...(data.negativeMarksPerWrong !== undefined ? { negativeMarksPerWrong: data.negativeMarksPerWrong } : {}),
-          ...(data.certificateEnabled !== undefined ? { certificateEnabled: data.certificateEnabled } : {}),
-          ...(data.approvalStatus ? { approvalStatus: data.approvalStatus } : {}),
-          ...(data.rejectionReason !== undefined ? { rejectionReason: data.rejectionReason } : {}),
-          ...(data.status ? { status: data.status } : {}),
-          ...(data.isChallenge !== undefined ? { isChallenge: data.isChallenge } : {}),
-          ...(data.isPartner !== undefined ? { isPartner: data.isPartner } : {}),
-        },
+      await prisma.$transaction(async (tx) => {
+        await tx.quiz.update({
+          where: { id },
+          data: {
+            ...(data.titleEn ? { titleEn: data.titleEn } : {}),
+            ...(data.titleHi !== undefined ? { titleHi: data.titleHi } : {}),
+            ...(data.descriptionEn ? { descriptionEn: data.descriptionEn } : {}),
+            ...(data.descriptionHi !== undefined ? { descriptionHi: data.descriptionHi } : {}),
+            ...(data.instructions !== undefined ? { instructions: data.instructions } : {}),
+            ...(data.subject ? { subject: data.subject } : {}),
+            ...(data.language ? { language: data.language } : {}),
+            ...(data.durationMinutes ? { durationMinutes: data.durationMinutes } : {}),
+            ...(data.passingPercent ? { passingPercent: data.passingPercent } : {}),
+            ...(data.negativeMarking !== undefined ? { negativeMarking: data.negativeMarking } : {}),
+            ...(data.negativeMarksPerWrong !== undefined ? { negativeMarksPerWrong: data.negativeMarksPerWrong } : {}),
+            ...(data.certificateEnabled !== undefined ? { certificateEnabled: data.certificateEnabled } : {}),
+            ...(data.startAt !== undefined ? { startAt: data.startAt ? new Date(data.startAt) : null } : {}),
+            ...(data.endAt !== undefined ? { endAt: data.endAt ? new Date(data.endAt) : null } : {}),
+            ...(data.approvalStatus ? { approvalStatus: data.approvalStatus } : {}),
+            ...(data.rejectionReason !== undefined ? { rejectionReason: data.rejectionReason } : {}),
+            ...(data.status ? { status: data.status } : {}),
+            ...(data.isChallenge !== undefined ? { isChallenge: data.isChallenge } : {}),
+            ...(data.isPartner !== undefined ? { isPartner: data.isPartner } : {}),
+            ...(data.orgId !== undefined ? { orgId: data.orgId } : {}),
+            ...(data.questions ? { maxMarks: updated.maxMarks } : {}),
+          },
+        });
+
+        if (data.questions) {
+          await tx.question.deleteMany({ where: { quizId: id } });
+          if (updatedQuestions.length > 0) {
+            await tx.question.createMany({
+              data: updatedQuestions.map((question) => ({
+                id: question.id!,
+                quizId: id,
+                textEn: question.textEn,
+                textHi: question.textHi,
+                options: question.options as Prisma.InputJsonValue,
+                correctIndex: question.correctIndex,
+                marks: question.marks,
+                explanation: question.explanation,
+              })),
+            });
+          }
+        }
       });
     } catch (err) {
-      markDbStatus(false);
-      logger.traceError("DB", "Prisma query failed, falling back to memory store", err);
+      markDbStatus(false, err);
+      logger.traceError("DB", "Quiz update failed", err);
+      if (process.env.NODE_ENV === "production") throw err;
     }
   }
 
@@ -683,7 +739,7 @@ export async function deleteQuestion(quizId: string, questionId: string): Promis
         where: { id: questionId },
       });
     } catch (err) {
-      markDbStatus(false);
+      markDbStatus(false, err);
       logger.traceError("DB", "Prisma query failed, falling back to memory store", err);
     }
   }
@@ -696,6 +752,7 @@ export async function createAttempt(input: {
   quizId: string;
   userId?: string;
   userAnswers: Array<{ questionId: string; selectedIndex: number | null }>;
+  submissionKey?: string;
   timeSpentSeconds?: number;
   startedAt?: string;
 }): Promise<AttemptRecord> {
@@ -708,22 +765,12 @@ export async function createAttempt(input: {
   const nowDate = new Date();
   const now = nowDate.toISOString();
   const startedAt = input.startedAt || now;
-
-  // Duplicate submission prevention: if identical user + quiz submitted within 5 seconds, return existing
-  const recentDuplicate = Array.from(globalStore.attemptsStore!.values()).find(
-    (a) =>
-      a.userId === userId &&
-      a.quizId === quiz.id &&
-      Math.abs(nowDate.getTime() - new Date(a.finishedAt).getTime()) < 5000 &&
-      a.answers.length === quiz.questions.length &&
-      a.answers.every((ans, idx) => {
-        const incoming = input.userAnswers.find((u) => u.questionId === ans.questionId);
-        return (incoming?.selectedIndex ?? null) === ans.selectedIndex && idx >= 0;
-      })
-  );
-  if (recentDuplicate) {
-    return recentDuplicate;
-  }
+  const localDuplicate = input.submissionKey
+    ? Array.from(globalStore.attemptsStore!.values()).find(
+        (attempt) => attempt.submissionKey === input.submissionKey
+      )
+    : undefined;
+  if (localDuplicate) return localDuplicate;
 
   let score = 0;
   let correctCount = 0;
@@ -790,10 +837,11 @@ export async function createAttempt(input: {
     computedSeconds = Math.min(elapsed, maxAllowed);
   }
 
-  const attemptId = `attempt-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+  const attemptId = `attempt-${randomBytes(12).toString("hex")}`;
 
   const attemptRecord: AttemptRecord = {
     id: attemptId,
+    submissionKey: input.submissionKey,
     userId,
     quizId: quiz.id,
     quizTitleEn: quiz.titleEn,
@@ -812,28 +860,95 @@ export async function createAttempt(input: {
     startedAt,
     finishedAt: now,
   };
+  const answersJson: Prisma.InputJsonValue = JSON.parse(
+    JSON.stringify(detailedAnswers)
+  );
+
+  if (process.env.NODE_ENV === "production" && !isDbAvailable()) {
+    throw new Error("Attempt storage is unavailable.");
+  }
 
   if (isDbAvailable()) {
     try {
-      await prisma.attempt.create({
-        data: {
-          id: attemptId,
-          userId,
-          quizId: quiz.id,
-          score: clampedScore,
-          total,
-          percentage,
-          passed,
-          timeSpentSeconds: computedSeconds,
-          answers: detailedAnswers as unknown as object,
-          startedAt: new Date(startedAt),
-          finishedAt: new Date(now),
-        },
-      });
+      let saved: { id: string; created: boolean } | undefined;
+      for (let retry = 0; retry < 3 && !saved; retry++) {
+        try {
+          saved = await prisma.$transaction(
+            async (tx) => {
+              if (input.submissionKey) {
+                const existing = await tx.attempt.findUnique({
+                  where: { submissionKey: input.submissionKey },
+                  select: { id: true },
+                });
+                if (existing) return { id: existing.id, created: false };
+              }
+
+              const attemptsUsed = await tx.attempt.count({
+                where: { userId, quizId: quiz.id },
+              });
+              if (attemptsUsed >= MAX_QUIZ_ATTEMPTS) {
+                throw new AttemptLimitReachedError();
+              }
+
+              await tx.attempt.create({
+                data: {
+                  id: attemptId,
+                  submissionKey: input.submissionKey,
+                  userId,
+                  quizId: quiz.id,
+                  score: clampedScore,
+                  total,
+                  percentage,
+                  passed,
+                  timeSpentSeconds: computedSeconds,
+                  answers: answersJson,
+                  startedAt: new Date(startedAt),
+                  finishedAt: new Date(now),
+                },
+              });
+              return { id: attemptId, created: true };
+            },
+            { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
+          );
+        } catch (error) {
+          const retryableConflict =
+            error instanceof Prisma.PrismaClientKnownRequestError &&
+            error.code === "P2034";
+          if (retryableConflict && retry < 2) continue;
+          throw error;
+        }
+      }
+      if (!saved) throw new Error("Unable to persist attempt after transaction retries.");
+      if (!saved.created) {
+        const existing = await getAttemptById(saved.id);
+        if (existing) return existing;
+        throw new Error("The existing attempt could not be loaded.");
+      }
     } catch (err) {
-      markDbStatus(false);
-      logger.traceError("DB", "Prisma query failed, falling back to memory store", err);
+      if (err instanceof AttemptLimitReachedError) throw err;
+      if (
+        input.submissionKey &&
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === "P2002"
+      ) {
+        const existing = await prisma.attempt.findUnique({
+          where: { submissionKey: input.submissionKey },
+          select: { id: true },
+        });
+        if (existing) {
+          const attempt = await getAttemptById(existing.id);
+          if (attempt) return attempt;
+        }
+      }
+      markDbStatus(false, err);
+      logger.traceError("DB", "Attempt persistence failed", err);
+      if (process.env.NODE_ENV === "production") throw err;
     }
+  } else {
+    const attemptsUsed = Array.from(globalStore.attemptsStore!.values()).filter(
+      (attempt) => attempt.userId === userId && attempt.quizId === quiz.id
+    ).length;
+    if (attemptsUsed >= MAX_QUIZ_ATTEMPTS) throw new AttemptLimitReachedError();
   }
 
   globalStore.attemptsStore!.set(attemptId, attemptRecord);
@@ -858,6 +973,7 @@ export async function getAttemptById(attemptId: string): Promise<AttemptRecord |
 
         return {
           id: dbAttempt.id,
+          submissionKey: dbAttempt.submissionKey || undefined,
           userId: dbAttempt.userId,
           quizId: dbAttempt.quizId,
           quizTitleEn: dbAttempt.quiz.titleEn,
@@ -880,7 +996,7 @@ export async function getAttemptById(attemptId: string): Promise<AttemptRecord |
         };
       }
     } catch (err) {
-      markDbStatus(false);
+      markDbStatus(false, err);
       logger.traceError("DB", "Prisma query failed, falling back to memory store", err);
     }
   }
@@ -964,7 +1080,7 @@ export async function getFeaturedOrganizations(): Promise<SeedOrganization[]> {
         }));
       }
     } catch (err) {
-      markDbStatus(false);
+      markDbStatus(false, err);
       logger.traceError("DB", "Prisma query failed, falling back to memory store", err);
     }
   }
@@ -979,6 +1095,10 @@ export async function createCertificate(
   recipientName = "Quiz Mania Learner",
   baseUrl = "https://quizzylearn.com"
 ): Promise<CertificateRecord> {
+  if (process.env.NODE_ENV === "production" && !isDbAvailable()) {
+    throw new Error("Certificate storage is unavailable.");
+  }
+
   const attempt = await getAttemptById(attemptId);
   if (!attempt) {
     throw new Error("Attempt not found");
@@ -1015,7 +1135,12 @@ export async function createCertificate(
     recipientName,
     quizId: attempt.quizId,
     quizTitle: attempt.quizTitleEn,
-    organizationName: "Vijay Classes",
+    organizationName:
+      quiz?.organizationName ||
+      (quiz?.orgId
+        ? globalStore.organizationsStore?.get(quiz.orgId)?.name
+        : null) ||
+      "Quiz Mania",
     score: attempt.score,
     total: attempt.total,
     percentage: attempt.percentage,
@@ -1038,8 +1163,9 @@ export async function createCertificate(
         },
       });
     } catch (err) {
-      markDbStatus(false);
-      logger.traceError("DB", "Prisma query failed, falling back to memory store", err);
+      markDbStatus(false, err);
+      logger.traceError("DB", "Certificate creation failed", err);
+      if (process.env.NODE_ENV === "production") throw err;
     }
   }
 
@@ -1056,7 +1182,7 @@ export async function getCertificateById(idOrCode: string): Promise<CertificateR
         },
         include: {
           attempt: true,
-          quiz: true,
+          quiz: { include: { organization: { select: { name: true } } } },
           user: true,
         },
       });
@@ -1069,7 +1195,7 @@ export async function getCertificateById(idOrCode: string): Promise<CertificateR
           recipientName: dbCert.user?.name || "Quiz Mania Learner",
           quizId: dbCert.quizId,
           quizTitle: dbCert.quiz.titleEn,
-          organizationName: "Vijay Classes",
+          organizationName: dbCert.quiz.organization?.name || "Quiz Mania",
           score: dbCert.attempt.score,
           total: dbCert.attempt.total,
           percentage: dbCert.attempt.percentage,
@@ -1079,7 +1205,7 @@ export async function getCertificateById(idOrCode: string): Promise<CertificateR
         };
       }
     } catch (err) {
-      markDbStatus(false);
+      markDbStatus(false, err);
       logger.traceError("DB", "Prisma query failed, falling back to memory store", err);
     }
   }
@@ -1115,6 +1241,10 @@ export async function registerOrganization(data: {
   email: string;
   createdById?: string;
 }): Promise<OrganizationRecord> {
+  if (process.env.NODE_ENV === "production" && !isDbAvailable()) {
+    throw new Error("Organization storage is unavailable.");
+  }
+
   const id = `org-${Date.now()}`;
   const slug = data.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 
@@ -1147,8 +1277,9 @@ export async function registerOrganization(data: {
         },
       });
     } catch (err) {
-      markDbStatus(false);
-      logger.traceError("DB", "Prisma query failed, falling back to memory store", err);
+      markDbStatus(false, err);
+      logger.traceError("DB", "Organization registration failed", err);
+      if (process.env.NODE_ENV === "production") throw err;
     }
   }
 
@@ -1160,22 +1291,70 @@ export async function updateOrganizationStatus(
   id: string,
   status: "APPROVED" | "REJECTED" | "PENDING"
 ): Promise<OrganizationRecord | null> {
-  const org = globalStore.organizationsStore!.get(id);
-  if (!org) return null;
-
-  org.status = status;
-  if (isDbAvailable()) {
-    try {
-      await prisma.organization.update({
-        where: { id },
-        data: { status },
-      });
-    } catch (err) {
-      markDbStatus(false);
-      logger.traceError("DB", "Prisma query failed, falling back to memory store", err);
-    }
+  if (process.env.NODE_ENV === "production" && !isDbAvailable()) {
+    throw new Error("Organization storage is unavailable.");
   }
 
+  let org = globalStore.organizationsStore!.get(id);
+  if (isDbAvailable()) {
+    try {
+      const databaseOrg = await prisma.$transaction(async (tx) => {
+        const organization = await tx.organization.update({
+          where: { id },
+          data: { status },
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            logo: true,
+            description: true,
+            purpose: true,
+            createdById: true,
+            createdAt: true,
+          },
+        });
+
+        if (status === "APPROVED") {
+          await tx.user.update({
+            where: { id: organization.createdById },
+            data: { role: "CREATOR", orgId: id },
+          });
+        } else {
+          await tx.user.updateMany({
+            where: { orgId: id, role: "CREATOR" },
+            data: { role: "LEARNER" },
+          });
+        }
+        return organization;
+      });
+      org = org || {
+        id: databaseOrg.id,
+        name: databaseOrg.name,
+        slug: databaseOrg.slug,
+        logo: databaseOrg.logo,
+        description: databaseOrg.description || "",
+        purpose: databaseOrg.purpose || undefined,
+        status,
+        createdById: databaseOrg.createdById,
+        createdAt: databaseOrg.createdAt.toISOString(),
+      };
+    } catch (err) {
+      markDbStatus(false, err);
+      logger.traceError("DB", "Organization approval update failed", err);
+      if (process.env.NODE_ENV === "production") throw err;
+      if (!org) return null;
+    }
+  } else if (!org) {
+    return null;
+  }
+
+  if (!org) return null;
+  org.status = status;
+  const creator = globalStore.usersStore?.find((user) => user.id === org.createdById);
+  if (creator) {
+    creator.role = status === "APPROVED" ? "CREATOR" : "LEARNER";
+    if (status === "APPROVED") creator.orgId = id;
+  }
   return org;
 }
 

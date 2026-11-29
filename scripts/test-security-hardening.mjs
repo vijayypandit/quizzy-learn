@@ -37,6 +37,14 @@ async function run() {
   });
   assert("unauthenticated quiz creation is denied", unauthenticatedCreate.status === 401);
 
+  const unauthenticatedDraftList = await fetch(
+    `${BASE}/api/quizzes?includeDrafts=true&includeAllApprovals=true`
+  );
+  assert("unauthenticated private quiz listing is denied", unauthenticatedDraftList.status === 401);
+
+  const unauthenticatedDashboard = await fetch(`${BASE}/api/dashboard/stats`);
+  assert("unauthenticated dashboard statistics are denied", unauthenticatedDashboard.status === 401);
+
   const unauthenticatedUpdate = await fetch(`${BASE}/api/quizzes/quiz-world-map-001`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
@@ -103,7 +111,22 @@ async function run() {
 
   const quizzesResponse = await fetch(`${BASE}/api/quizzes`);
   const quizzesData = await quizzesResponse.json();
+  const creatorFilterResponse = await fetch(
+    `${BASE}/api/quizzes?creatorId=creator-admin-001`
+  );
+  const creatorFilterData = await creatorFilterResponse.json();
+  assert(
+    "creator filters cannot expose drafts or unapproved quizzes",
+    creatorFilterResponse.status === 200 &&
+      creatorFilterData.quizzes?.every(
+        (quiz) => quiz.status === "PUBLISHED" && quiz.approvalStatus === "APPROVED"
+      )
+  );
   const quizId = quizzesData.quizzes?.[0]?.id;
+  const unauthenticatedStart = quizId
+    ? await fetch(`${BASE}/api/quizzes/${quizId}/start`, { method: "POST" })
+    : null;
+  assert("anonymous quiz attempt sessions are denied", unauthenticatedStart?.status === 401);
   const publicDetailResponse = quizId
     ? await fetch(`${BASE}/api/quizzes/${quizId}`)
     : null;
@@ -154,7 +177,20 @@ async function run() {
         ? await fetch(`${BASE}/api/quizzes/${quizId}`, { headers: { Cookie: student.cookie } })
         : null;
       const studentQuiz = studentDetail ? await studentDetail.json() : null;
-      const spoofedAttemptResponse = quizId && studentQuiz?.quiz?.questions
+      const startResponse = quizId
+        ? await fetch(`${BASE}/api/quizzes/${quizId}/start`, {
+            method: "POST",
+            headers: { Cookie: student.cookie, "Content-Type": "application/json" },
+            body: JSON.stringify({}),
+          })
+        : null;
+      const startData = startResponse ? await startResponse.json() : null;
+      assert(
+        "authenticated learner receives a signed quiz session",
+        startResponse?.status === 200 && typeof startData?.sessionToken === "string"
+      );
+
+      const incompleteAttempt = quizId && studentQuiz?.quiz?.questions && startData?.sessionToken
         ? await fetch(`${BASE}/api/quizzes/${quizId}/attempt`, {
             method: "POST",
             headers: {
@@ -162,12 +198,31 @@ async function run() {
               Cookie: student.cookie,
             },
             body: JSON.stringify({
-              userId: admin.user.id,
-              userAnswers: studentQuiz.quiz.questions.map((question) => ({
-                questionId: question.id,
-                selectedIndex: null,
-              })),
+              attemptSessionToken: startData.sessionToken,
+              userAnswers: [],
             }),
+          })
+        : null;
+      assert("incomplete attempt answers are rejected", incompleteAttempt?.status === 400);
+
+      const submissionPayload = quizId && studentQuiz?.quiz?.questions && startData?.sessionToken
+        ? {
+            userId: admin.user.id,
+            attemptSessionToken: startData.sessionToken,
+            userAnswers: studentQuiz.quiz.questions.map((question) => ({
+              questionId: question.id,
+              selectedIndex: null,
+            })),
+          }
+        : null;
+      const spoofedAttemptResponse = submissionPayload
+        ? await fetch(`${BASE}/api/quizzes/${quizId}/attempt`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Cookie: student.cookie,
+            },
+            body: JSON.stringify(submissionPayload),
           })
         : null;
       const spoofedAttempt = spoofedAttemptResponse
@@ -177,6 +232,25 @@ async function run() {
         "attempt ownership is derived from the authenticated session",
         spoofedAttemptResponse?.status === 201 &&
           spoofedAttempt.attempt?.userId === student.user.id
+      );
+
+      const replayedAttemptResponse = submissionPayload
+        ? await fetch(`${BASE}/api/quizzes/${quizId}/attempt`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Cookie: student.cookie,
+            },
+            body: JSON.stringify(submissionPayload),
+          })
+        : null;
+      const replayedAttempt = replayedAttemptResponse
+        ? await replayedAttemptResponse.json()
+        : null;
+      assert(
+        "resubmitting the same quiz session returns the original attempt",
+        replayedAttemptResponse?.status === 201 &&
+          replayedAttempt?.attemptId === spoofedAttempt?.attemptId
       );
 
       const otherStudentEmail =

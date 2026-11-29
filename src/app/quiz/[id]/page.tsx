@@ -63,6 +63,7 @@ export default function TakeQuizPage({ params }: { params: { id: string } }) {
   const [visitedQuestions, setVisitedQuestions] = useState<Record<string, boolean>>({ "0": true });
   const [timeRemaining, setTimeRemaining] = useState<number>(1800); // in seconds
   const [startedAt, setStartedAt] = useState<string>("");
+  const [attemptSessionToken, setAttemptSessionToken] = useState("");
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -84,6 +85,7 @@ export default function TakeQuizPage({ params }: { params: { id: string } }) {
 
         // Check local storage for persistent attempt
         const savedProgress = localStorage.getItem(storageKey);
+        let resumeToken: string | undefined;
         if (savedProgress) {
           try {
             const parsed = JSON.parse(savedProgress);
@@ -98,15 +100,27 @@ export default function TakeQuizPage({ params }: { params: { id: string } }) {
             if (typeof parsed.currentIndex === "number") {
               setCurrentIndex(parsed.currentIndex);
             }
-            setStartedAt(parsed.startedAt || new Date().toISOString());
+            if (typeof parsed.attemptSessionToken === "string") {
+              resumeToken = parsed.attemptSessionToken;
+            }
           } catch {
             setTimeRemaining(loadedQuiz.durationMinutes * 60);
-            setStartedAt(new Date().toISOString());
           }
         } else {
           setTimeRemaining(loadedQuiz.durationMinutes * 60);
-          setStartedAt(new Date().toISOString());
         }
+
+        const sessionResponse = await fetch(`/api/quizzes/${quizId}/start`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ resumeToken }),
+        });
+        const sessionData = await sessionResponse.json();
+        if (!sessionResponse.ok) {
+          throw new Error(sessionData.error || "Unable to start quiz attempt.");
+        }
+        setStartedAt(sessionData.startedAt);
+        setAttemptSessionToken(sessionData.sessionToken);
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : "Failed to load quiz";
         setError(msg);
@@ -120,7 +134,7 @@ export default function TakeQuizPage({ params }: { params: { id: string } }) {
 
   // 2. Local storage persistence (TC4.3)
   useEffect(() => {
-    if (!quiz) return;
+    if (!quiz || !attemptSessionToken) return;
     const progressData = {
       selectedAnswers,
       markedQuestions,
@@ -128,9 +142,10 @@ export default function TakeQuizPage({ params }: { params: { id: string } }) {
       timeRemaining,
       currentIndex,
       startedAt,
+      attemptSessionToken,
     };
     localStorage.setItem(storageKey, JSON.stringify(progressData));
-  }, [selectedAnswers, markedQuestions, visitedQuestions, timeRemaining, currentIndex, startedAt, quiz, storageKey]);
+  }, [selectedAnswers, markedQuestions, visitedQuestions, timeRemaining, currentIndex, startedAt, attemptSessionToken, quiz, storageKey]);
 
   // 3. Mark current question as visited
   useEffect(() => {
@@ -142,7 +157,7 @@ export default function TakeQuizPage({ params }: { params: { id: string } }) {
 
   // 4. Timer Countdown & Auto-Submit (TC4.2)
   const handleSubmit = useCallback(async () => {
-    if (submitting || !quiz) return;
+    if (submitting || !quiz || !attemptSessionToken) return;
     setSubmitting(true);
 
     try {
@@ -154,21 +169,18 @@ export default function TakeQuizPage({ params }: { params: { id: string } }) {
         selectedIndex: selectedAnswers[q.id] !== undefined ? selectedAnswers[q.id] : null,
       }));
 
-      const totalTime = quiz.durationMinutes * 60;
-      const timeSpent = Math.max(0, totalTime - timeRemaining);
-
       const res = await fetch(`/api/quizzes/${quiz.id}/attempt`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           userAnswers,
-          timeSpentSeconds: timeSpent,
-          startedAt,
+          attemptSessionToken,
         }),
       });
 
       if (!res.ok) {
-        throw new Error("Failed to submit attempt");
+        const errorData = await res.json();
+        throw new Error(errorData.error || "Failed to submit attempt");
       }
 
       const data = await res.json();
@@ -180,7 +192,7 @@ export default function TakeQuizPage({ params }: { params: { id: string } }) {
       toast(msg, "error");
       setSubmitting(false);
     }
-  }, [quiz, submitting, timeRemaining, startedAt, selectedAnswers, storageKey, router, toast, t]);
+  }, [quiz, submitting, attemptSessionToken, selectedAnswers, storageKey, router, toast, t]);
 
   useEffect(() => {
     if (!quiz || loading) return;

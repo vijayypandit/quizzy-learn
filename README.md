@@ -102,8 +102,8 @@ npx prisma db push
 node scripts/apply-migration-and-seed.js
 ```
 The migration script applies the RLS and role-consolidation migrations, then the
-profile-update hardening migration. Run it with the production database credentials
-before deploying the application.
+profile-update hardening and idempotent quiz-attempt submission migrations. Run it
+with the production database credentials before deploying the application.
 
 ### 5. Start Development Server
 ```bash

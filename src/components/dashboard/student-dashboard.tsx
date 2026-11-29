@@ -53,6 +53,8 @@ export interface StudentDashboardPayload {
   }>;
   attempts: Array<{
     id: string;
+    studentName?: string;
+    studentEmail?: string;
     quizId: string;
     quizTitleEn: string;
     subject: string;
@@ -77,6 +79,7 @@ export interface StudentDashboardPayload {
   }>;
   certificates: Array<{
     id: string;
+    recipientName?: string;
     quizTitle: string;
     certificateCode: string;
     issuedAt: string;
@@ -93,6 +96,7 @@ export interface StudentDashboardPayload {
 export function StudentDashboardView({ data }: { data: StudentDashboardPayload }) {
   const [activeTab, setActiveTab] = useState<"analytics" | "history" | "certificates">("analytics");
   const [expandedAttemptId, setExpandedAttemptId] = useState<string | null>(null);
+  const showStudentColumn = data.attempts.some((a) => Boolean(a.studentName));
 
   const statCards = [
     { label: "Total Attempted", value: data.stats.totalAttempted, icon: BookOpen, color: "text-[#2563EB] bg-blue-50 dark:bg-blue-950/40" },
@@ -173,6 +177,7 @@ export function StudentDashboardView({ data }: { data: StudentDashboardPayload }
                 <thead className="bg-[#F8FAFC] dark:bg-[#18181C] border-b border-[#E2E8F0] dark:border-[#27272A] text-[#64748B]">
                   <tr>
                     <th className="p-3.5 font-semibold">Quiz Name</th>
+                      {showStudentColumn && <th className="p-3.5 font-semibold">Student</th>}
                     <th className="p-3.5 font-semibold">Attempt Date</th>
                     <th className="p-3.5 font-semibold">Marks</th>
                     <th className="p-3.5 font-semibold">Percentage</th>
@@ -191,6 +196,16 @@ export function StudentDashboardView({ data }: { data: StudentDashboardPayload }
                           <td className="p-3.5 font-semibold text-[#0F2A5C] dark:text-[#FAFAFA]">
                             {a.quizTitleEn}
                           </td>
+                          {showStudentColumn && (
+                            <td className="p-3.5">
+                              <p className="font-semibold text-[#0F2A5C] dark:text-[#FAFAFA]">
+                                {a.studentName || "Student"}
+                              </p>
+                              {a.studentEmail && (
+                                <p className="text-[11px] text-[#64748B]">{a.studentEmail}</p>
+                              )}
+                            </td>
+                          )}
                           <td className="p-3.5 text-[#64748B]">{formatQuizDate(a.finishedAt)}</td>
                           <td className="p-3.5 font-semibold">
                             {a.score} / {a.total}
@@ -238,7 +253,7 @@ export function StudentDashboardView({ data }: { data: StudentDashboardPayload }
                         </tr>
                         {isExpanded && (
                           <tr>
-                            <td colSpan={7} className="bg-[#F8FAFC] dark:bg-[#121215] p-4">
+                            <td colSpan={showStudentColumn ? 8 : 7} className="bg-[#F8FAFC] dark:bg-[#121215] p-4">
                               {ansList.length === 0 ? (
                                 <p className="text-xs text-[#64748B]">
                                   No question-level breakdown recorded for this attempt.
@@ -377,6 +392,11 @@ export function StudentDashboardView({ data }: { data: StudentDashboardPayload }
                   <h3 className="text-base font-bold text-[#0F2A5C] dark:text-[#FAFAFA]">
                     {cert.quizTitle}
                   </h3>
+                  {showStudentColumn && cert.recipientName && (
+                    <p className="text-xs font-medium text-[#0F2A5C] dark:text-[#E4E4E7]">
+                      Recipient: {cert.recipientName}
+                    </p>
+                  )}
                   <p className="text-xs text-[#64748B]">
                     Score: {cert.score} / {cert.total} • Issued {formatQuizDate(cert.issuedAt)}
                   </p>

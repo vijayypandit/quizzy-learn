@@ -1,8 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createAttempt, getQuizById } from "@/lib/data/db";
+import {
+  AttemptLimitReachedError,
+  createAttempt,
+  getQuizById,
+} from "@/lib/data/db";
 import { getAuthenticatedUser } from "@/lib/auth/server-user";
 import { signAttemptReportPath } from "@/lib/security/report-url";
 import { logger } from "@/lib/logger";
+import { z } from "zod";
+import {
+  getSubmissionKey,
+  InvalidAttemptSessionError,
+  verifyQuizAttemptSession,
+} from "@/lib/security/quiz-attempt-session";
+
+const AttemptSubmissionSchema = z.object({
+  attemptSessionToken: z.string().min(1),
+  userAnswers: z.array(
+    z.object({
+      questionId: z.string().min(1),
+      selectedIndex: z.number().int().min(0).max(3).nullable(),
+    })
+  ).max(30),
+});
 
 export const dynamic = "force-dynamic";
 
@@ -28,23 +48,56 @@ export async function POST(
       return NextResponse.json({ error: "Quiz not found" }, { status: 404 });
     }
 
-    const body = await request.json();
-    const { userAnswers, timeSpentSeconds, startedAt } = body;
-
-    if (!Array.isArray(userAnswers)) {
-      logger.warn("API:Attempt", "Invalid payload: userAnswers is not an array");
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+    }
+    const validation = AttemptSubmissionSchema.safeParse(body);
+    if (!validation.success) {
       return NextResponse.json(
-        { error: "userAnswers must be an array" },
+        { error: "Invalid attempt submission.", details: validation.error.format() },
         { status: 400 }
       );
+    }
+
+    const { userAnswers, attemptSessionToken } = validation.data;
+    const questionIds = new Set(quiz.questions.map((question) => question.id));
+    const submittedIds = new Set(userAnswers.map((answer) => answer.questionId));
+    if (
+      userAnswers.length !== quiz.questions.length ||
+      submittedIds.size !== userAnswers.length ||
+      userAnswers.some((answer) => !questionIds.has(answer.questionId))
+    ) {
+      return NextResponse.json(
+        { error: "Submit exactly one answer for every quiz question." },
+        { status: 400 }
+      );
+    }
+
+    const session = verifyQuizAttemptSession(
+      attemptSessionToken,
+      sessionUser.id,
+      quiz.id
+    );
+    if (session.expired) {
+      return NextResponse.json({ error: "This attempt session has expired." }, { status: 410 });
+    }
+    const startedAtMs = new Date(session.startedAt).getTime();
+    if (
+      (quiz.startAt && startedAtMs < new Date(quiz.startAt).getTime()) ||
+      (quiz.endAt && startedAtMs > new Date(quiz.endAt).getTime())
+    ) {
+      return NextResponse.json({ error: "Attempt session is outside the quiz schedule." }, { status: 403 });
     }
 
     const attempt = await createAttempt({
       quizId: params.id,
       userId: sessionUser.id,
       userAnswers,
-      timeSpentSeconds: Number(timeSpentSeconds) || 0,
-      startedAt,
+      startedAt: session.startedAt,
+      submissionKey: getSubmissionKey(attemptSessionToken),
     });
 
     logger.info("API:Attempt", "Attempt graded successfully", {
@@ -57,6 +110,12 @@ export async function POST(
     const reportUrl = signAttemptReportPath(attempt.id, attempt.quizTitleEn);
     return NextResponse.json({ attemptId: attempt.id, reportUrl, attempt }, { status: 201 });
   } catch (error) {
+    if (error instanceof AttemptLimitReachedError) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
+    if (error instanceof InvalidAttemptSessionError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     logger.error("API:Attempt", `Error creating attempt for quiz ${params.id}`, error);
     return NextResponse.json(
       { error: "Failed to submit attempt" },

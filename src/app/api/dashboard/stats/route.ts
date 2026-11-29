@@ -8,12 +8,15 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   try {
     const user = await getAuthenticatedUser(request);
-    const userId = user?.id || "learner-default-001";
-    const role = user?.role || "LEARNER";
+    if (!user) {
+      return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+    }
+    const userId = user.id;
+    const role = user.role;
 
     const [studentData, teacherData] = await Promise.all([
       role === "LEARNER" || role === "SUPER_ADMIN"
-        ? getStudentDashboardData(userId)
+        ? getStudentDashboardData(userId, role)
         : Promise.resolve(null),
       role === "CREATOR" || role === "SUPER_ADMIN"
         ? getTeacherDashboardData(userId, role, user?.orgId)
@@ -22,7 +25,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       role,
-      user: user ? { id: user.id, name: user.name, email: user.email, role: user.role } : null,
+      user: { id: user.id, name: user.name, email: user.email, role: user.role },
       studentData,
       teacherData,
     });

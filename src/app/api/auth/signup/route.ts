@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createLocalUser } from "@/lib/auth/users";
 import {
-  AuthRole,
   isSupabaseConfigured,
   SESSION_COOKIE_NAME,
   signSessionToken,
 } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { prisma, isDbAvailable } from "@/lib/prisma";
-import { registerOrganization } from "@/lib/data/db";
+import { registerOrganization, globalStore } from "@/lib/data/db";
 import { logger } from "@/lib/logger";
 
 export async function POST(request: NextRequest) {
@@ -43,11 +42,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Security: Public registration NEVER allows SUPER_ADMIN.
-    // Default role is LEARNER (Student); if registering as Institute, role is CREATOR (Teacher).
-    const assignedRole: AuthRole = registerAsInstitute ? "CREATOR" : "LEARNER";
+    // Institute applicants remain learners until an administrator approves their organization.
+    const assignedRole = "LEARNER" as const;
 
     if (isSupabaseConfigured()) {
+      if (!isDbAvailable()) {
+        return NextResponse.json(
+          { error: "Account registration is temporarily unavailable." },
+          { status: 503 }
+        );
+      }
+
       const supabase = createClient();
       const origin = request.nextUrl.origin;
       const redirectAfterVerify = registerAsInstitute ? "/dashboard" : "/";
@@ -84,35 +89,66 @@ export async function POST(request: NextRequest) {
       let orgId: string | null = null;
 
       if (userId) {
-        if (isDbAvailable()) {
-          await prisma.user
-            .upsert({
-              where: { email: String(email).trim().toLowerCase() },
+        try {
+          await prisma.$transaction(async (tx) => {
+            const normalizedEmail = String(email).trim().toLowerCase();
+            const existing = await tx.user.findUnique({
+              where: { email: normalizedEmail },
+              select: { id: true },
+            });
+            if (existing && existing.id !== userId) {
+              throw new Error("An account profile already exists for this email.");
+            }
+
+            await tx.user.upsert({
+              where: { email: normalizedEmail },
               update: { name: String(name).trim() },
               create: {
                 id: userId,
                 name: String(name).trim(),
-                email: String(email).trim().toLowerCase(),
-                role: assignedRole,
+                email: normalizedEmail,
+                role: "LEARNER",
               },
-            })
-            .catch(() => {});
-        }
+            });
 
-        if (registerAsInstitute) {
-          const org = await registerOrganization({
-            name: String(organizationName).trim(),
-            description: String(organizationPurpose).trim() || "Educational Institute",
-            purpose: String(organizationPurpose).trim() || undefined,
-            email: String(email).trim().toLowerCase(),
-            createdById: userId,
+            if (registerAsInstitute) {
+              const organizationNameValue = String(organizationName).trim();
+              const slugBase = organizationNameValue
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, "-")
+                .replace(/(^-|-$)/g, "") || "organization";
+              const organization = await tx.organization.create({
+                data: {
+                  name: organizationNameValue,
+                  slug: `${slugBase}-${userId.slice(0, 8)}`,
+                  description: String(organizationPurpose).trim() || "Educational Institute",
+                  purpose: String(organizationPurpose).trim() || null,
+                  status: "PENDING",
+                  createdById: userId,
+                },
+                select: { id: true },
+              });
+              await tx.user.update({
+                where: { id: userId },
+                data: { orgId: organization.id },
+              });
+              orgId = organization.id;
+            }
           });
-          orgId = org.id;
-          if (isDbAvailable()) {
-            await prisma.user
-              .update({ where: { id: userId }, data: { orgId } })
-              .catch(() => {});
-          }
+        } catch (profileError) {
+          logger.traceError(
+            "API:Auth:Signup",
+            "Authentication succeeded but profile setup failed",
+            profileError,
+            { path: "/api/auth/signup", method: "POST", userId }
+          );
+          return NextResponse.json(
+            {
+              error:
+                "Your authentication account was created, but profile setup did not finish. Please contact support before trying again.",
+            },
+            { status: 503 }
+          );
         }
       }
 
@@ -124,6 +160,7 @@ export async function POST(request: NextRequest) {
         {
           user: createdUser,
           orgId,
+          organizationPendingApproval: Boolean(orgId),
           requiresEmailVerification: !data.session,
         },
         { status: 201 }
@@ -154,7 +191,7 @@ export async function POST(request: NextRequest) {
       name,
       email,
       password,
-      role: assignedRole,
+      role: "LEARNER",
     });
 
     if (error || !user) {
@@ -164,19 +201,28 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    let localOrgId: string | null = null;
     if (registerAsInstitute) {
-      await registerOrganization({
+      const org = await registerOrganization({
         name: String(organizationName).trim(),
         description: String(organizationPurpose).trim() || "Educational Institute",
         purpose: String(organizationPurpose).trim() || undefined,
         email: user.email,
         createdById: user.id,
       });
+      localOrgId = org.id;
+      const localProfile = globalStore.usersStore?.find((profile) => profile.id === user.id);
+      if (localProfile) localProfile.orgId = org.id;
     }
 
     const token = await signSessionToken(user);
     const response = NextResponse.json(
-      { user, requiresEmailVerification: false },
+      {
+        user,
+        orgId: localOrgId,
+        organizationPendingApproval: Boolean(localOrgId),
+        requiresEmailVerification: false,
+      },
       { status: 201 }
     );
     response.cookies.set(SESSION_COOKIE_NAME, token, {

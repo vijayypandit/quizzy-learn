@@ -35,7 +35,10 @@ export interface QuizCardData {
   endAt?: string | Date | null;
   isChallenge: boolean;
   isPartner: boolean;
+  orgId?: string | null;
+  creatorName?: string | null;
   status?: string;
+  organizationName?: string | null;
   organization?: {
     name: string;
     slug: string;
@@ -213,10 +216,10 @@ export function QuizCard({ quiz }: QuizCardProps) {
             </span>
           )}
 
-          {quiz.isPartner && (
+          {(quiz.isPartner || Boolean(quiz.orgId) || Boolean(quiz.organizationName)) && (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
               <Building2 className="h-3 w-3" />
-              {quiz.organization?.name || "Vijay Classes"}
+              {quiz.organizationName || quiz.organization?.name || "Partner Institute"}
             </span>
           )}
         </div>
@@ -296,7 +299,9 @@ export function QuizCard({ quiz }: QuizCardProps) {
           <div className="flex items-center gap-1.5 text-xs text-[#64748B] dark:text-[#A1A1AA]">
             <CheckCircle2 className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
             <span className="font-medium text-[11px]">
-              {quiz.isPartner ? t("Accredited Partner Test", "मान्यता प्राप्त पार्टनर टेस्ट") : t("Standard Curriculum", "मानक पाठ्यक्रम")}
+              {quiz.isPartner || Boolean(quiz.orgId) || Boolean(quiz.organizationName)
+                ? t("Accredited Partner Test", "मान्यता प्राप्त पार्टनर टेस्ट")
+                : t("Standard Curriculum", "मानक पाठ्यक्रम")}
             </span>
           </div>
 

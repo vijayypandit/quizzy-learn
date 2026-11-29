@@ -52,6 +52,7 @@ async function run() {
     console.log("Skipped 002_consolidate_three_roles.sql (already consolidated).");
   }
   await applyMigration("003_restrict_user_profile_updates.sql");
+  await applyMigration("004_attempt_submission_key.sql");
 
   console.log("Seeding baseline users & organization safely (idempotent upsert)...");
   const seedUsers = [

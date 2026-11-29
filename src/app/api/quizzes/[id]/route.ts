@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getQuizById, updateQuiz, globalStore } from "@/lib/data/db";
 import { getAuthenticatedUser } from "@/lib/auth/server-user";
 import { prisma, isDbAvailable } from "@/lib/prisma";
+import { QuizUpdateSchema } from "@/lib/validations/quiz";
+import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +19,7 @@ export async function GET(
     const user = await getAuthenticatedUser(request);
     const canManageQuiz =
       user?.role === "SUPER_ADMIN" ||
-      (user?.role === "CREATOR" &&
-        (quiz.creatorId === user.id || (user.orgId && quiz.orgId === user.orgId)));
+      (user?.role === "CREATOR" && quiz.creatorId === user.id);
     if (
       (quiz.status !== "PUBLISHED" ||
         (quiz.approvalStatus !== undefined && quiz.approvalStatus !== "APPROVED")) &&
@@ -41,7 +42,8 @@ export async function GET(
       })),
     };
     return NextResponse.json({ quiz: publicQuiz });
-  } catch {
+  } catch (error) {
+    logger.error("API:Quiz:Get", "Failed to fetch quiz", error);
     return NextResponse.json(
       { error: "Internal server error" },
       { status: 500 }
@@ -74,35 +76,103 @@ export async function PUT(
     }
 
     const body = await request.json();
+    const validation = QuizUpdateSchema.safeParse(body);
+    if (!validation.success) {
+      return NextResponse.json(
+        { error: "Validation failed", details: validation.error.format() },
+        { status: 400 }
+      );
+    }
+    const updateData = validation.data;
+    const updatedStartAt = updateData.startAt !== undefined ? updateData.startAt : existing.startAt;
+    const updatedEndAt = updateData.endAt !== undefined ? updateData.endAt : existing.endAt;
+    if (updatedStartAt && updatedEndAt && new Date(updatedEndAt) <= new Date(updatedStartAt)) {
+      return NextResponse.json(
+        { error: "Quiz end time must be after its start time." },
+        { status: 400 }
+      );
+    }
 
     if (user.role === "CREATOR") {
-      const isOwner =
-        existing.creatorId === user.id ||
-        (user.orgId && existing.orgId === user.orgId);
-      if (!isOwner) {
+      if (existing.creatorId !== user.id) {
         return NextResponse.json(
-          { error: "Forbidden: You can only modify your own or institute's quizzes." },
+          { error: "Forbidden: You can only modify quizzes you created." },
           { status: 403 }
         );
       }
 
       // Teachers cannot self-approve quizzes
-      delete body.approvalStatus;
-      delete body.rejectionReason;
+      delete updateData.approvalStatus;
+      updateData.orgId = updateData.isPartner
+        ? existing.orgId || user.orgId || null
+        : existing.orgId;
+      if (updateData.isPartner && !updateData.orgId) {
+        return NextResponse.json(
+          { error: "Partner quizzes must belong to an organization." },
+          { status: 400 }
+        );
+      }
+
+      if (user.orgId) {
+        if (!isDbAvailable()) {
+          return NextResponse.json(
+            { error: "Organization approval status is unavailable." },
+            { status: 503 }
+          );
+        }
+        const organization = await prisma.organization.findUnique({
+          where: { id: user.orgId },
+          select: { status: true },
+        });
+        if (organization?.status !== "APPROVED") {
+          return NextResponse.json(
+            { error: "Your organization must be approved before managing quizzes." },
+            { status: 403 }
+          );
+        }
+      }
 
       // When a teacher publishes an unlisted/draft quiz, route it to Admin approval unless already approved
-      if (body.status === "PUBLISHED" && existing.approvalStatus !== "APPROVED") {
-        body.approvalStatus = "PENDING_APPROVAL";
+      if (updateData.status === "PUBLISHED" && existing.approvalStatus !== "APPROVED") {
+        updateData.approvalStatus = "PENDING_APPROVAL";
+      }
+    } else if (updateData.orgId || updateData.isPartner) {
+      if (updateData.isPartner && !(updateData.orgId || existing.orgId)) {
+        return NextResponse.json(
+          { error: "Partner quizzes must belong to an organization." },
+          { status: 400 }
+        );
+      }
+      if (!isDbAvailable()) {
+        return NextResponse.json(
+          { error: "Organization data is unavailable." },
+          { status: 503 }
+        );
+      }
+      const organization = await prisma.organization.findUnique({
+        where: { id: updateData.orgId || existing.orgId || "" },
+        select: { id: true, status: true },
+      });
+      if (!organization || (updateData.isPartner && organization.status !== "APPROVED")) {
+        return NextResponse.json(
+          {
+            error: organization
+              ? "Partner organization must be approved."
+              : "Organization not found.",
+          },
+          { status: 400 }
+        );
       }
     }
 
-    const updatedQuiz = await updateQuiz(params.id, body);
+    const updatedQuiz = await updateQuiz(params.id, updateData);
     if (!updatedQuiz) {
       return NextResponse.json({ error: "Quiz not found" }, { status: 404 });
     }
 
     return NextResponse.json({ quiz: updatedQuiz });
-  } catch {
+  } catch (error) {
+    logger.error("API:Quiz:Update", "Failed to update quiz", error);
     return NextResponse.json(
       { error: "Failed to update quiz" },
       { status: 500 }
@@ -130,13 +200,16 @@ export async function DELETE(
 
     if (
       user.role !== "SUPER_ADMIN" &&
-      existing.creatorId !== user.id &&
-      !(user.orgId && existing.orgId === user.orgId)
+      existing.creatorId !== user.id
     ) {
       return NextResponse.json(
         { error: "Forbidden: You can only delete your own quizzes." },
         { status: 403 }
       );
+    }
+
+    if (process.env.NODE_ENV === "production" && !isDbAvailable()) {
+      return NextResponse.json({ error: "Quiz storage is unavailable." }, { status: 503 });
     }
 
     if (isDbAvailable()) {
@@ -153,7 +226,8 @@ export async function DELETE(
     }
 
     return NextResponse.json({ deleted: true, id: params.id });
-  } catch {
+  } catch (error) {
+    logger.error("API:Quiz:Delete", "Failed to delete quiz", error);
     return NextResponse.json(
       { error: "Failed to delete quiz" },
       { status: 500 }

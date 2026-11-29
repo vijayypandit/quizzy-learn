@@ -25,23 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { useLanguage } from "@/context/language-context";
 
-const SUBJECT_LIST = [
-  "All",
-  "Open now",
-  "Upcoming",
-  "Rewards",
-  "Astronomy",
-  "Biology",
-  "Chemistry",
-  "General Knowledge",
-  "General Knowledge of India",
-  "General Knowledge of Nepal",
-  "GK",
-  "History of Nepal",
-  "Mathematics",
-  "Physics",
-  "Solar System",
-];
+const SPECIAL_CATEGORIES = ["Open now", "Upcoming", "Rewards"] as const;
 
 // Defined academic & competitive exam tracks for professional students
 const EXAM_TRACKS = [
@@ -81,7 +65,7 @@ function MarketplaceContent() {
   const searchParams = useSearchParams();
   const { t, language } = useLanguage();
 
-  const [quizzes, setQuizzes] = useState<QuizCardData[]>([]);
+  const [allQuizzes, setAllQuizzes] = useState<QuizCardData[]>([]);
   const [loading, setLoading] = useState(true);
 
   // View state: "tracks" (curated tracks) | "grid" (subject cards) | "table" (compact syllabus list)
@@ -94,84 +78,116 @@ function MarketplaceContent() {
   const [sortBy, setSortBy] = useState<"newest" | "oldest">("newest");
   const [partnerOnly, setPartnerOnly] = useState(searchParams.get("partner") === "true");
 
-  // Dynamic counts for Subject Tabs (populated from initial unfiltered fetch to avoid duplicate API calls)
-  const [allQuizzesCount, setAllQuizzesCount] = useState<QuizCardData[]>([]);
-  const hasLoadedAllCountsRef = useRef(false);
-
-  // Fetch quizzes from API
+  // Fetch published approved quizzes once (or when sort order changes); filter client-side for instant, consistent counts & cards
   useEffect(() => {
+    let active = true;
     async function fetchQuizzes() {
       setLoading(true);
       try {
-        const queryParams = new URLSearchParams();
-        if (searchTerm.trim()) queryParams.set("search", searchTerm.trim());
-        if (selectedSubject !== "All" && selectedSubject !== "Open now" && selectedSubject !== "Upcoming") {
-          queryParams.set("subject", selectedSubject);
-        }
-        if (selectedLanguage !== "ALL") queryParams.set("language", selectedLanguage);
-        queryParams.set("sort", sortBy);
-        if (partnerOnly) queryParams.set("partner", "true");
-
-        const isUnfiltered =
-          !searchTerm.trim() &&
-          selectedSubject === "All" &&
-          selectedLanguage === "ALL" &&
-          !partnerOnly;
-
-        const res = await fetch(`/api/quizzes?${queryParams.toString()}`);
-        if (res.ok) {
+        const res = await fetch(`/api/quizzes?sort=${sortBy}`);
+        if (res.ok && active) {
           const data = await res.json();
-          let list: QuizCardData[] = data.quizzes || [];
-          if (isUnfiltered) {
-            hasLoadedAllCountsRef.current = true;
-            setAllQuizzesCount(list);
-          } else if (!hasLoadedAllCountsRef.current) {
-            hasLoadedAllCountsRef.current = true;
-            fetch("/api/quizzes")
-              .then((r) => (r.ok ? r.json() : { quizzes: [] }))
-              .then((d) => setAllQuizzesCount(d.quizzes || []))
-              .catch(() => {});
-          }
-          if (selectedSubject === "Open now") {
-            list = list.filter((q) => getQuizStatus(q.startAt, q.endAt) === "open");
-          } else if (selectedSubject === "Upcoming") {
-            list = list.filter((q) => getQuizStatus(q.startAt, q.endAt) === "upcoming");
-          } else if (selectedSubject === "Rewards") {
-            list = list.filter((q) => q.isChallenge);
-          }
-          setQuizzes(list);
+          setAllQuizzes(data.quizzes || []);
         }
       } catch (err) {
         console.error("Failed to fetch quizzes", err);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
 
     fetchQuizzes();
-  }, [searchTerm, selectedSubject, selectedLanguage, sortBy, partnerOnly]);
+    return () => {
+      active = false;
+    };
+  }, [sortBy]);
 
-  const counts = useMemo(() => {
+  // Apply search, language, and partner filters first so category pills & counts reflect available quizzes
+  const baseFilteredQuizzes = useMemo(() => {
+    const query = searchTerm.trim().toLowerCase();
+    return allQuizzes.filter((q) => {
+      if (partnerOnly && !(q.isPartner || Boolean(q.orgId) || Boolean(q.organizationName))) {
+        return false;
+      }
+      if (selectedLanguage !== "ALL") {
+        if (selectedLanguage === "HI" && q.language !== "HI" && q.language !== "BOTH") return false;
+        if (selectedLanguage === "EN" && q.language !== "EN" && q.language !== "BOTH") return false;
+        if (selectedLanguage === "BOTH" && q.language !== "BOTH") return false;
+      }
+      if (query) {
+        const haystack = [
+          q.titleEn,
+          q.titleHi || "",
+          q.descriptionEn,
+          q.descriptionHi || "",
+          q.subject,
+          q.organizationName || "",
+          q.creatorName || "",
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(query)) return false;
+      }
+      return true;
+    });
+  }, [allQuizzes, searchTerm, selectedLanguage, partnerOnly]);
+
+  const { counts, availableCategories } = useMemo(() => {
     const map: Record<string, number> = {
-      "All": allQuizzesCount.length,
-      "Open now": allQuizzesCount.filter((q) => getQuizStatus(q.startAt, q.endAt) === "open").length,
-      "Upcoming": allQuizzesCount.filter((q) => getQuizStatus(q.startAt, q.endAt) === "upcoming").length,
-      "Rewards": allQuizzesCount.filter((q) => q.isChallenge).length,
+      All: baseFilteredQuizzes.length,
+      "Open now": baseFilteredQuizzes.filter((q) => getQuizStatus(q.startAt, q.endAt) === "open").length,
+      Upcoming: baseFilteredQuizzes.filter((q) => getQuizStatus(q.startAt, q.endAt) === "upcoming").length,
+      Rewards: baseFilteredQuizzes.filter((q) => q.isChallenge).length,
     };
 
-    allQuizzesCount.forEach((q) => {
-      map[q.subject] = (map[q.subject] || 0) + 1;
+    const subjectLabels = new Map<string, string>();
+    baseFilteredQuizzes.forEach((q) => {
+      const trimmed = q.subject.trim();
+      if (!trimmed) return;
+      const key = trimmed.toLowerCase();
+      if (!subjectLabels.has(key)) {
+        subjectLabels.set(key, trimmed);
+      }
+      const canonical = subjectLabels.get(key)!;
+      map[canonical] = (map[canonical] || 0) + 1;
     });
 
-    return map;
-  }, [allQuizzesCount]);
+    const sortedSubjects = Array.from(subjectLabels.values()).sort((a, b) =>
+      a.localeCompare(b)
+    );
+
+    const categories: string[] = ["All"];
+    SPECIAL_CATEGORIES.forEach((cat) => {
+      if ((map[cat] || 0) > 0) categories.push(cat);
+    });
+    sortedSubjects.forEach((subj) => {
+      if ((map[subj] || 0) > 0) categories.push(subj);
+    });
+
+    return { counts: map, availableCategories: categories };
+  }, [baseFilteredQuizzes]);
+
+  const quizzes = useMemo(() => {
+    if (selectedSubject === "All") return baseFilteredQuizzes;
+    if (selectedSubject === "Open now") {
+      return baseFilteredQuizzes.filter((q) => getQuizStatus(q.startAt, q.endAt) === "open");
+    }
+    if (selectedSubject === "Upcoming") {
+      return baseFilteredQuizzes.filter((q) => getQuizStatus(q.startAt, q.endAt) === "upcoming");
+    }
+    if (selectedSubject === "Rewards") {
+      return baseFilteredQuizzes.filter((q) => q.isChallenge);
+    }
+    const target = selectedSubject.trim().toLowerCase();
+    return baseFilteredQuizzes.filter((q) => q.subject.trim().toLowerCase() === target);
+  }, [baseFilteredQuizzes, selectedSubject]);
 
   // Group filtered quizzes by Subject
   const groupedQuizzes = useMemo(() => {
     const groups: Record<string, QuizCardData[]> = {};
 
     quizzes.forEach((quiz) => {
-      const groupKey = quiz.subject;
+      const groupKey = quiz.subject.trim();
       if (!groups[groupKey]) {
         groups[groupKey] = [];
       }
@@ -196,7 +212,7 @@ function MarketplaceContent() {
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
               <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-              {t("13 Active Test Series", "13 सक्रिय टेस्ट सीरीज़")}
+              {allQuizzes.length} {t("Active Test Series", "सक्रिय टेस्ट सीरीज़")}
             </span>
           </div>
         </div>
@@ -221,7 +237,7 @@ function MarketplaceContent() {
             </div>
             <div>
               <p className="text-xs text-[#64748B] dark:text-[#71717A] font-medium">{t("Curriculum Tests", "पाठ्यक्रम टेस्ट")}</p>
-              <p className="text-sm font-bold text-[#0F2A5C] dark:text-[#FAFAFA]">13 {t("Modules", "मॉड्यूल")}</p>
+              <p className="text-sm font-bold text-[#0F2A5C] dark:text-[#FAFAFA]">{allQuizzes.length} {t("Modules", "मॉड्यूल")}</p>
             </div>
           </div>
 
@@ -329,11 +345,13 @@ function MarketplaceContent() {
               className="w-full h-10 px-3 rounded-[10px] border border-[#E2E8F0] dark:border-[#27272A] bg-white dark:bg-[#18181B] text-xs sm:text-sm text-[#0F2A5C] dark:text-[#FAFAFA] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
             >
               <option value="All">{t("All Subjects", "सभी विषय")}</option>
-              {SUBJECT_LIST.filter((s) => s !== "All").map((subj) => (
-                <option key={subj} value={subj}>
-                  {subj}
-                </option>
-              ))}
+              {availableCategories
+                .filter((s) => s !== "All")
+                .map((subj) => (
+                  <option key={subj} value={subj}>
+                    {subj} ({counts[subj] || 0})
+                  </option>
+                ))}
             </select>
           </div>
 
@@ -378,7 +396,13 @@ function MarketplaceContent() {
           </div>
 
           {/* Partner Only Checkbox */}
-          <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-[#0F2A5C] dark:text-[#FAFAFA]">
+          <label
+            className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-[#0F2A5C] dark:text-[#FAFAFA]"
+            title={t(
+              "Filter quizzes published by verified partner institutes & organizations",
+              "सत्यापित पार्टनर संस्थानों और संगठनों द्वारा प्रकाशित प्रश्नोत्तरी फ़िल्टर करें"
+            )}
+          >
             <input
               type="checkbox"
               checked={partnerOnly}
@@ -390,12 +414,12 @@ function MarketplaceContent() {
         </div>
       </Card>
 
-      {/* Subject Tabs with Counts */}
+      {/* Subject Tabs with Counts (only available categories) */}
       <div className="mb-8 overflow-x-auto pb-2 scrollbar-none">
         <div className="flex items-center gap-2 min-w-max">
-          {SUBJECT_LIST.map((subj) => {
+          {availableCategories.map((subj) => {
             const count = counts[subj] || 0;
-            const isSelected = selectedSubject === subj;
+            const isSelected = selectedSubject.toLowerCase() === subj.toLowerCase();
 
             return (
               <button

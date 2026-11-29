@@ -22,29 +22,53 @@ function monthDayLabel(iso: string): string {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-export async function getStudentDashboardData(userId: string) {
+export async function getStudentDashboardData(userId: string, role?: string) {
+  const isAdmin = role === "SUPER_ADMIN";
   const approvedQuizzes = await getQuizzes({ includeDrafts: false, summaryOnly: true });
 
-  // Load user's attempts from DB (or memory fallback)
-  let userAttempts = Array.from(globalStore.attemptsStore!.values()).filter(
-    (a) => a.userId === userId
-  );
+  const usersMap = new Map<string, { name: string; email: string }>();
+  (globalStore.usersStore || []).forEach((u) => {
+    usersMap.set(u.id, { name: u.name, email: u.email });
+  });
+
+  // Load user's attempts from DB (or memory fallback); SUPER_ADMIN Student View aggregates all students' attempts
+  let userAttempts = Array.from(globalStore.attemptsStore!.values())
+    .filter((a) => (isAdmin ? true : a.userId === userId))
+    .map((a) => {
+      const student = isAdmin ? usersMap.get(a.userId) : undefined;
+      return {
+        ...a,
+        ...(isAdmin
+          ? {
+              studentName: student?.name || "Student",
+              studentEmail: student?.email || a.userId,
+            }
+          : {}),
+      };
+    });
 
   let userCertificates = Array.from(globalStore.certificatesStore!.values()).filter(
-    (c) => c.userId === userId
+    (c) => (isAdmin ? true : c.userId === userId)
   );
 
   if (isDbAvailable()) {
     try {
       const [dbAttempts, dbCerts] = await Promise.all([
         prisma.attempt.findMany({
-          where: { userId },
-          include: { quiz: true },
+          where: isAdmin ? undefined : { userId },
+          include: {
+            quiz: true,
+            user: { select: { id: true, name: true, email: true } },
+          },
           orderBy: { finishedAt: "desc" },
         }),
         prisma.certificate.findMany({
-          where: { userId },
-          include: { attempt: true, quiz: true, user: true },
+          where: isAdmin ? undefined : { userId },
+          include: {
+            attempt: true,
+            quiz: { include: { organization: { select: { name: true } } } },
+            user: true,
+          },
           orderBy: { issuedAt: "desc" },
         }),
       ]);
@@ -54,6 +78,12 @@ export async function getStudentDashboardData(userId: string) {
           return {
             id: a.id,
             userId: a.userId,
+            ...(isAdmin
+              ? {
+                  studentName: a.user?.name || "Student",
+                  studentEmail: a.user?.email || a.userId,
+                }
+              : {}),
             quizId: a.quizId,
             quizTitleEn: a.quiz.titleEn,
             quizTitleHi: a.quiz.titleHi || "",
@@ -82,7 +112,7 @@ export async function getStudentDashboardData(userId: string) {
           recipientName: c.user?.name || "Student",
           quizId: c.quizId,
           quizTitle: c.quiz.titleEn,
-          organizationName: "Quiz Mania",
+          organizationName: c.quiz.organization?.name || "Quiz Mania",
           score: c.attempt.score,
           total: c.attempt.total,
           percentage: c.attempt.percentage,

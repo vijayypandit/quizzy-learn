@@ -257,11 +257,11 @@ export default function CertificatePage({
               <div className="text-right flex items-center gap-2">
                 <div>
                   <span className="text-xs sm:text-sm font-bold text-[#0F2A5C] block">
-                    {certificate.organizationName || "Vijay Classes"}
+                    {certificate.organizationName || "Quiz Mania"}
                   </span>
                   <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#166534] bg-[#DCFCE7] px-2 py-0.5 rounded-full">
                     <ShieldCheck className="h-3 w-3" />
-                    <span>Verified Academic Partner</span>
+                    <span>Verified issuer</span>
                   </span>
                 </div>
               </div>

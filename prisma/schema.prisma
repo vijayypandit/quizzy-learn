@@ -132,6 +132,7 @@ model Question {
 
 model Attempt {
   id               String    @id @default(uuid())
+  submissionKey    String?   @unique
   userId           String
   user             User      @relation(fields: [userId], references: [id])
   quizId           String
@@ -147,6 +148,7 @@ model Attempt {
 
   certificate Certificate?
 
+  @@index([userId, quizId])
   @@map("attempts")
 }
 

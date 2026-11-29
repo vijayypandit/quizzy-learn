@@ -21,6 +21,7 @@ export default function SignupPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [needsEmailCheck, setNeedsEmailCheck] = useState(false);
+  const [needsOrganizationApproval, setNeedsOrganizationApproval] = useState(false);
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,8 +55,16 @@ export default function SignupPage() {
         return;
       }
 
+      setNeedsOrganizationApproval(Boolean(data.organizationPendingApproval));
       if (data.requiresEmailVerification) {
         setNeedsEmailCheck(true);
+        setLoading(false);
+        return;
+      }
+
+      if (data.organizationPendingApproval) {
+        setNeedsOrganizationApproval(true);
+        window.dispatchEvent(new Event("qm-auth-changed"));
         setLoading(false);
         return;
       }
@@ -109,6 +118,32 @@ export default function SignupPage() {
             <p className="text-sm text-[#475569] dark:text-[#A1A1AA] mb-4">
               We&apos;ve sent a verification link to <strong>{email}</strong>.
               Please verify your email to continue.
+            </p>
+            {needsOrganizationApproval && (
+              <p className="text-sm text-amber-700 dark:text-amber-300 mb-4">
+                Your institute application will be reviewed after you verify your email. Creator access is enabled only after approval.
+              </p>
+            )}
+            <Link href="/login">
+              <Button variant="primary">Go to Sign in</Button>
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (needsOrganizationApproval) {
+    return (
+      <div className="mx-auto max-w-[420px] px-4 py-16">
+        <Card>
+          <CardContent className="p-6 text-center">
+            <Building2 className="mx-auto mb-4 h-10 w-10 text-amber-600" />
+            <h2 className="mb-2 text-lg font-bold text-[#0F2A5C] dark:text-[#FAFAFA]">
+              Institute application submitted
+            </h2>
+            <p className="mb-5 text-sm text-[#475569] dark:text-[#A1A1AA]">
+              Your account remains a learner account until an administrator approves the institute. You can sign in while the application is reviewed.
             </p>
             <Link href="/login">
               <Button variant="primary">Go to Sign in</Button>

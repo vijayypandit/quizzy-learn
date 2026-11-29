@@ -41,7 +41,16 @@ export function isDbAvailable(): boolean {
   return true;
 }
 
-export function markDbStatus(healthy: boolean): void {
+export function markDbStatus(healthy: boolean, err?: unknown): void {
+  if (!healthy && err instanceof Error) {
+    const code = (err as Error & { code?: string }).code || "";
+    const isConnectionErr =
+      code.startsWith("P1") ||
+      /ECONNREFUSED|ETIMEDOUT|ENOTFOUND|Can't reach database/i.test(err.message);
+    if (!isConnectionErr) {
+      return;
+    }
+  }
   globalForPrisma.dbHealthy = healthy;
   globalForPrisma.lastHealthCheck = Date.now();
 }
