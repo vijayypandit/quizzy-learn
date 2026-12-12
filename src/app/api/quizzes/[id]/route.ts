@@ -214,10 +214,11 @@ export async function DELETE(
 
     if (isDbAvailable()) {
       await prisma.$transaction([
+        prisma.feedback.deleteMany({ where: { quizId: params.id } }),
         prisma.certificate.deleteMany({ where: { quizId: params.id } }),
         prisma.attempt.deleteMany({ where: { quizId: params.id } }),
         prisma.question.deleteMany({ where: { quizId: params.id } }),
-        prisma.quiz.delete({ where: { id: params.id } }),
+        prisma.quiz.deleteMany({ where: { id: params.id } }),
       ]);
     }
 
@@ -227,9 +228,12 @@ export async function DELETE(
 
     return NextResponse.json({ deleted: true, id: params.id });
   } catch (error) {
-    logger.error("API:Quiz:Delete", "Failed to delete quiz", error);
+    const traceId = logger.traceError("API:Quiz:Delete", "Failed to delete quiz", error, {
+      path: `/api/quizzes/${params.id}`,
+      method: "DELETE",
+    });
     return NextResponse.json(
-      { error: "Failed to delete quiz" },
+      { error: "Failed to delete quiz", traceId },
       { status: 500 }
     );
   }

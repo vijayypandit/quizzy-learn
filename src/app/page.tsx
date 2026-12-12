@@ -23,6 +23,7 @@ import { useToast } from "@/context/toast-context";
 import { formatQuizDate } from "@/lib/utils/date";
 import { AnimatedQuizCard } from "@/components/home/animated-quiz-card";
 import { SEED_FEEDBACKS } from "@/lib/data/seed-data";
+import { logger } from "@/lib/logger";
 
 interface FeedbackItem {
   id: string;
@@ -67,7 +68,7 @@ export default function HomePage() {
           setFeedbacks(data.feedbacks);
         }
       })
-      .catch((err) => console.error("Error loading feedbacks:", err));
+      .catch((err) => logger.traceError("HomePage:Feedbacks", "Error loading feedbacks", err));
 
     fetch("/api/partners")
       .then((res) => res.json())
@@ -76,7 +77,7 @@ export default function HomePage() {
           setPartners(data.organizations);
         }
       })
-      .catch((err) => console.error("Error loading partners:", err));
+      .catch((err) => logger.traceError("HomePage:Partners", "Error loading partners", err));
   }, []);
 
   // Automatic Smooth Slider for Feedback Cards (pauses on hover)
@@ -231,7 +232,7 @@ export default function HomePage() {
 
       {/* 2. PARTNER SPOTLIGHT CARD (HOVER ZOOM + SHADOW) */}
       <section className="mx-auto max-w-[1120px] px-4 sm:px-6 pb-12">
-        <div className="w-full rounded-2xl border border-[#FED7AA]/45 dark:border-[#27272A] bg-white dark:bg-[#121214] p-6 shadow-[0_8px_22px_-6px_rgba(249,115,22,0.08),0_3px_10px_-4px_rgba(249,115,22,0.04)] hover:shadow-[0_18px_36px_-6px_rgba(249,115,22,0.15),0_8px_16px_-4px_rgba(249,115,22,0.09)] dark:shadow-[0_10px_30px_-5px_rgba(249,115,22,0.06),0_4px_12px_rgba(0,0,0,0.7)] dark:hover:shadow-[0_24px_45px_-6px_rgba(249,115,22,0.15),0_10px_20px_rgba(0,0,0,0.85)] hover:-translate-y-1.5 hover:scale-[1.01] hover:border-[#F97316]/40 transition-all duration-300 relative overflow-hidden group">
+        <div className="w-full rounded-2xl border border-[#E2E8F0] dark:border-[#27272A] bg-white dark:bg-[#121214] p-6 shadow-sm hover:shadow-md hover:-translate-y-1 hover:border-[#F97316]/50 transition-all duration-300 relative overflow-hidden group">
           <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#2563EB] via-[#3B82F6] to-[#F97316]" />
 
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pt-2">
@@ -287,7 +288,7 @@ export default function HomePage() {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Card 1: Explore Skill Arenas */}
-          <Card className="p-6 sm:p-8 flex flex-col justify-between rounded-2xl border border-[#FED7AA]/70 dark:border-[#27272A] bg-white dark:bg-[#121214] shadow-[0_12px_30px_-5px_rgba(249,115,22,0.15),0_4px_12px_-4px_rgba(249,115,22,0.08)] hover:shadow-[0_25px_50px_-6px_rgba(249,115,22,0.30),0_12px_24px_-4px_rgba(249,115,22,0.18)] dark:shadow-[0_12px_30px_-5px_rgba(249,115,22,0.08),0_4px_12px_rgba(0,0,0,0.7)] dark:hover:shadow-[0_25px_50px_-6px_rgba(249,115,22,0.24),0_12px_24px_rgba(0,0,0,0.85)] hover:-translate-y-2 hover:scale-[1.03] hover:border-[#2563EB]/50 dark:hover:border-blue-500/50 transition-all duration-300 group">
+          <Card className="p-6 sm:p-8 flex flex-col justify-between rounded-2xl border border-[#E2E8F0] dark:border-[#27272A] bg-white dark:bg-[#121214] shadow-sm hover:shadow-md hover:-translate-y-1 hover:border-[#CBD5E1] dark:hover:border-[#3F3F46] transition-all duration-300 group">
             <div>
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#EFF6FF] dark:bg-[#18181B] text-[#2563EB] dark:text-blue-400 mb-5 group-hover:bg-[#2563EB] group-hover:text-white transition-colors">
                 <Compass className="h-6 w-6" />
@@ -312,7 +313,7 @@ export default function HomePage() {
           </Card>
 
           {/* Card 2: Design & Publish */}
-          <Card className="p-6 sm:p-8 flex flex-col justify-between rounded-2xl border border-[#FED7AA]/70 dark:border-[#27272A] bg-white dark:bg-[#121214] shadow-[0_12px_30px_-5px_rgba(249,115,22,0.15),0_4px_12px_-4px_rgba(249,115,22,0.08)] hover:shadow-[0_25px_50px_-6px_rgba(249,115,22,0.30),0_12px_24px_-4px_rgba(249,115,22,0.18)] dark:shadow-[0_12px_30px_-5px_rgba(249,115,22,0.08),0_4px_12px_rgba(0,0,0,0.7)] dark:hover:shadow-[0_25px_50px_-6px_rgba(249,115,22,0.24),0_12px_24px_rgba(0,0,0,0.85)] hover:-translate-y-2 hover:scale-[1.03] hover:border-[#F97316]/70 dark:hover:border-orange-500/50 transition-all duration-300 group">
+          <Card className="p-6 sm:p-8 flex flex-col justify-between rounded-2xl border border-[#E2E8F0] dark:border-[#27272A] bg-white dark:bg-[#121214] shadow-sm hover:shadow-md hover:-translate-y-1 hover:border-[#CBD5E1] dark:hover:border-[#3F3F46] transition-all duration-300 group">
             <div>
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#FFF7ED] dark:bg-[#221C16] text-[#EA580C] dark:text-orange-400 mb-5 group-hover:bg-[#F97316] group-hover:text-white transition-colors">
                 <Sparkles className="h-6 w-6" />
@@ -337,7 +338,7 @@ export default function HomePage() {
           </Card>
 
           {/* Card 3: Partner As An Institute */}
-          <Card className="p-6 sm:p-8 flex flex-col justify-between rounded-2xl border border-[#FED7AA]/70 dark:border-[#27272A] bg-white dark:bg-[#121214] shadow-[0_12px_30px_-5px_rgba(249,115,22,0.15),0_4px_12px_-4px_rgba(249,115,22,0.08)] hover:shadow-[0_25px_50px_-6px_rgba(249,115,22,0.30),0_12px_24px_-4px_rgba(249,115,22,0.18)] dark:shadow-[0_12px_30px_-5px_rgba(249,115,22,0.08),0_4px_12px_rgba(0,0,0,0.7)] dark:hover:shadow-[0_25px_50px_-6px_rgba(249,115,22,0.24),0_12px_24px_rgba(0,0,0,0.85)] hover:-translate-y-2 hover:scale-[1.03] hover:border-[#2563EB]/50 dark:hover:border-blue-500/50 transition-all duration-300 group">
+          <Card className="p-6 sm:p-8 flex flex-col justify-between rounded-2xl border border-[#E2E8F0] dark:border-[#27272A] bg-white dark:bg-[#121214] shadow-sm hover:shadow-md hover:-translate-y-1 hover:border-[#CBD5E1] dark:hover:border-[#3F3F46] transition-all duration-300 group">
             <div>
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#EFF6FF] dark:bg-[#18181B] text-[#2563EB] dark:text-blue-400 mb-5 group-hover:bg-[#2563EB] group-hover:text-white transition-colors">
                 <Building2 className="h-6 w-6" />
@@ -387,7 +388,7 @@ export default function HomePage() {
             <Link
               key={partner.id}
               href={`/marketplace?partner=true`}
-              className="flex items-center justify-between rounded-2xl border border-[#FED7AA]/60 dark:border-[#27272A] bg-white dark:bg-[#121214] p-5 hover:border-[#F97316] dark:hover:border-orange-500 shadow-[0_8px_22px_-4px_rgba(249,115,22,0.12)] hover:shadow-[0_18px_35px_-5px_rgba(249,115,22,0.26)] hover:-translate-y-1.5 hover:scale-[1.02] transition-all duration-300 group"
+              className="flex items-center justify-between rounded-2xl border border-[#E2E8F0] dark:border-[#27272A] bg-white dark:bg-[#121214] p-5 hover:border-[#F97316]/60 dark:hover:border-orange-500/50 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-300 group"
             >
               <div className="flex items-center gap-3.5">
                 <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-white font-bold text-base shadow-xs group-hover:from-[#F97316] group-hover:to-[#EA580C] transition-all">
@@ -467,7 +468,7 @@ export default function HomePage() {
           {feedbacks.map((fb) => (
             <Card
               key={fb.id}
-              className="min-w-[300px] sm:min-w-[340px] max-w-[360px] p-6 flex flex-col justify-between snap-start border border-[#FED7AA]/70 dark:border-[#27272A] bg-white dark:bg-[#121214] shadow-[0_10px_30px_-5px_rgba(249,115,22,0.16),0_4px_12px_-4px_rgba(249,115,22,0.08)] hover:shadow-[0_24px_48px_-6px_rgba(249,115,22,0.30),0_12px_24px_-4px_rgba(249,115,22,0.18)] dark:shadow-[0_10px_30px_-5px_rgba(249,115,22,0.08),0_4px_12px_rgba(0,0,0,0.7)] dark:hover:shadow-[0_24px_48px_-6px_rgba(249,115,22,0.22),0_12px_24px_rgba(0,0,0,0.85)] hover:-translate-y-2 hover:scale-[1.03] hover:border-[#F97316]/60 rounded-2xl transition-all duration-300"
+              className="min-w-[300px] sm:min-w-[340px] max-w-[360px] p-6 flex flex-col justify-between snap-start border border-[#E2E8F0] dark:border-[#27272A] bg-white dark:bg-[#121214] shadow-sm hover:shadow-md hover:-translate-y-1 hover:border-[#CBD5E1] rounded-2xl transition-all duration-300"
             >
               <div>
                 {/* 5 Yellow Stars */}

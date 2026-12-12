@@ -13,13 +13,14 @@ export default function ResetPasswordPage() {
   const [email, setEmail] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [mode, setMode] = useState<"request" | "update">("request");
+  const [mode, setMode] = useState<"checking" | "request" | "update">("checking");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const hash = window.location.hash;
+    const search = window.location.search;
     if (hash.includes("error_code=otp_expired")) {
       setError(
         "This password recovery link has expired or was already used (email scanners sometimes pre-click links). Request a fresh link below."
@@ -28,20 +29,47 @@ export default function ResetPasswordPage() {
       return;
     }
 
+    const hasRecoveryParams =
+      hash.includes("type=recovery") ||
+      hash.includes("access_token=") ||
+      search.includes("code=");
+
     const supabase = createClient();
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) {
-        setMode("update");
+    let settled = false;
+
+    const settleMode = (nextMode: "request" | "update") => {
+      if (settled) return;
+      settled = true;
+      setMode(nextMode);
+    };
+
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY" || (hasRecoveryParams && session)) {
+        settleMode("update");
       }
     });
 
-    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY") {
-        setMode("update");
-      }
-    });
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (data.session) {
+          settleMode("update");
+        } else if (!hasRecoveryParams) {
+          settleMode("request");
+        }
+      })
+      .catch(() => {
+        settleMode("request");
+      });
+
+    const fallbackTimer = hasRecoveryParams
+      ? window.setTimeout(() => {
+          settleMode("request");
+        }, 2500)
+      : undefined;
 
     return () => {
+      if (fallbackTimer) window.clearTimeout(fallbackTimer);
       sub.subscription.unsubscribe();
     };
   }, []);
@@ -108,11 +136,17 @@ export default function ResetPasswordPage() {
       <Card>
         <CardHeader className="text-center">
           <CardTitle className="text-2xl">
-            {mode === "update" ? "Set New Password" : "Reset Password"}
+            {mode === "update"
+              ? "Set New Password"
+              : mode === "checking"
+              ? "Verifying Reset Link"
+              : "Reset Password"}
           </CardTitle>
           <CardDescription>
             {mode === "update"
               ? "Enter your new password below."
+              : mode === "checking"
+              ? "Checking your recovery session..."
               : "Enter your account email to receive a fresh password recovery link."}
           </CardDescription>
         </CardHeader>
@@ -128,14 +162,24 @@ export default function ResetPasswordPage() {
             </div>
           )}
 
-          {mode === "update" ? (
+          {mode === "checking" ? (
+            <div className="space-y-3 py-4">
+              <div className="h-10 w-full animate-pulse rounded-[10px] bg-slate-200 dark:bg-zinc-800" />
+              <div className="h-10 w-full animate-pulse rounded-[10px] bg-slate-200 dark:bg-zinc-800" />
+            </div>
+          ) : mode === "update" ? (
             <form onSubmit={handleUpdatePassword} className="space-y-4">
               <div className="space-y-2">
-                <label className="text-sm font-medium text-[#0F2A5C] dark:text-[#FAFAFA]">
+                <label htmlFor="reset-new-password" className="text-sm font-medium text-[#0F2A5C] dark:text-[#FAFAFA]">
                   New Password
                 </label>
                 <Input
+                  id="reset-new-password"
+                  name="newPassword"
                   type="password"
+                  autoComplete="new-password"
+                  minLength={6}
+                  maxLength={128}
                   placeholder="Minimum 6 characters"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
@@ -143,36 +187,45 @@ export default function ResetPasswordPage() {
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium text-[#0F2A5C] dark:text-[#FAFAFA]">
+                <label htmlFor="reset-confirm-password" className="text-sm font-medium text-[#0F2A5C] dark:text-[#FAFAFA]">
                   Confirm Password
                 </label>
                 <Input
+                  id="reset-confirm-password"
+                  name="confirmPassword"
                   type="password"
+                  autoComplete="new-password"
+                  minLength={6}
+                  maxLength={128}
                   placeholder="Re-enter password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   required
                 />
               </div>
-              <Button type="submit" className="w-full" disabled={loading}>
+              <Button id="reset-update-btn" name="updatePassword" type="submit" className="w-full" disabled={loading}>
                 {loading ? "Updating..." : "Update Password"}
               </Button>
             </form>
           ) : (
             <form onSubmit={handleRequestReset} className="space-y-4">
               <div className="space-y-2">
-                <label className="text-sm font-medium text-[#0F2A5C] dark:text-[#FAFAFA]">
+                <label htmlFor="reset-email" className="text-sm font-medium text-[#0F2A5C] dark:text-[#FAFAFA]">
                   Email
                 </label>
                 <Input
+                  id="reset-email"
+                  name="email"
                   type="email"
+                  autoComplete="email"
+                  maxLength={254}
                   placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
                 />
               </div>
-              <Button type="submit" className="w-full" disabled={loading}>
+              <Button id="reset-send-btn" name="sendResetLink" type="submit" className="w-full" disabled={loading}>
                 {loading ? "Sending..." : "Send Reset Link"}
               </Button>
             </form>

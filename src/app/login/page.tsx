@@ -101,11 +101,15 @@ function LoginForm() {
               </div>
             )}
             <div className="space-y-2">
-              <label className="text-sm font-medium text-[#0F2A5C] dark:text-[#FAFAFA]">
+              <label htmlFor="login-email" className="text-sm font-medium text-[#0F2A5C] dark:text-[#FAFAFA]">
                 Email
               </label>
               <Input
+                id="login-email"
+                name="email"
                 type="email"
+                autoComplete="email"
+                maxLength={254}
                 placeholder="you@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -114,7 +118,7 @@ function LoginForm() {
             </div>
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <label className="text-sm font-medium text-[#0F2A5C] dark:text-[#FAFAFA]">
+                <label htmlFor="login-password" className="text-sm font-medium text-[#0F2A5C] dark:text-[#FAFAFA]">
                   Password
                 </label>
                 <Link
@@ -125,14 +129,19 @@ function LoginForm() {
                 </Link>
               </div>
               <Input
+                id="login-password"
+                name="password"
                 type="password"
+                autoComplete="current-password"
+                minLength={6}
+                maxLength={128}
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
               />
             </div>
-            <Button type="submit" className="w-full" disabled={loading}>
+            <Button id="login-submit-btn" name="loginSubmit" type="submit" className="w-full" disabled={loading}>
               {loading ? "Signing in..." : "Sign in"}
             </Button>
           </form>
@@ -147,6 +156,8 @@ function LoginForm() {
           </div>
 
           <Button
+            id="login-google-btn"
+            name="googleSignIn"
             variant="outline"
             className="w-full"
             onClick={handleGoogleLogin}

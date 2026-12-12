@@ -14,6 +14,7 @@ import {
   TeacherDashboardPayload,
 } from "@/components/dashboard/teacher-dashboard";
 import { useLanguage } from "@/context/language-context";
+import { logger } from "@/lib/logger";
 
 interface DashboardResponse {
   role: string;
@@ -33,7 +34,7 @@ function DashboardContent() {
     fetch("/api/dashboard/stats", { cache: "no-store" })
       .then((res) => res.json())
       .then((json) => setData(json))
-      .catch((err) => console.error("Failed to load dashboard:", err))
+      .catch((err) => logger.traceError("DashboardPage:Stats", "Failed to load dashboard", err))
       .finally(() => {
         if (!silent) setLoading(false);
       });
@@ -111,6 +112,9 @@ function DashboardContent() {
             <>
               <div className="inline-flex rounded-xl border border-[#E2E8F0] dark:border-[#27272A] p-1 bg-white dark:bg-[#18181B]">
                 <button
+                  id="admin-view-teacher-btn"
+                  name="adminViewTeacher"
+                  type="button"
                   onClick={() => setAdminViewMode("teacher")}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
                     adminViewMode === "teacher" ? "bg-[#2563EB] text-white" : "text-[#64748B]"
@@ -119,6 +123,9 @@ function DashboardContent() {
                   Teacher View
                 </button>
                 <button
+                  id="admin-view-student-btn"
+                  name="adminViewStudent"
+                  type="button"
                   onClick={() => setAdminViewMode("student")}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
                     adminViewMode === "student" ? "bg-[#2563EB] text-white" : "text-[#64748B]"

@@ -24,38 +24,39 @@ import { getQuizStatus } from "@/lib/utils/date";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { useLanguage } from "@/context/language-context";
+import { logger } from "@/lib/logger";
 
 const SPECIAL_CATEGORIES = ["Open now", "Upcoming", "Rewards"] as const;
 
-// Defined academic & competitive exam tracks for professional students
+// Defined competitive exam tracks for Nepal Lok Sewa & NTC Level 7 preparation
 const EXAM_TRACKS = [
   {
-    id: "general-studies",
-    titleEn: "Civil Services & General Studies Track",
-    titleHi: "सिविल सेवा एवं सामान्य अध्ययन ट्रैक",
-    descriptionEn: "Core foundational subjects essential for UPSC, State PSC, SSC, and competitive civil entrance examinations.",
-    descriptionHi: "यूपीएससी, राज्य लोक सेवा आयोग और अन्य प्रतियोगी परीक्षाओं के लिए मुख्य विषय।",
-    subjects: ["History", "Polity", "Geography", "World Map"],
+    id: "nepal-loksewa-gk",
+    titleEn: "Nepal Lok Sewa & Governance Track",
+    titleHi: "नेपाल लोकसेवा र शासन प्रणाली ट्र्याक",
+    descriptionEn: "Nepal Geography, History & Heritage, Constitution of Nepal (2072), Civil Service Act 2049, Procurement, and Public Policy.",
+    descriptionHi: "नेपालको भूगोल, इतिहास, संविधान २०७२, निजामती सेवा ऐन र सार्वजनिक व्यवस्थापन।",
+    subjects: ["General Knowledge of Nepal", "History of Nepal", "Polity", "Public Service (Loksewa)"],
     icon: Compass,
     accent: "from-blue-600 to-indigo-600",
   },
   {
-    id: "science-tech",
-    titleEn: "Science & Technology Foundation",
-    titleHi: "विज्ञान एवं प्रौद्योगिकी आधार",
-    descriptionEn: "Rigorous testing modules in fundamental life sciences and chemical principles for academic and technical benchmarks.",
-    descriptionHi: "वैज्ञानिक और तकनीकी मानकों के लिए जीव विज्ञान एवं रसायन विज्ञान के महत्वपूर्ण परीक्षण।",
-    subjects: ["Biology", "Chemistry"],
+    id: "ntc-technical-mcq",
+    titleEn: "NTC & Lok Sewa Technical Engineering Track",
+    titleHi: "NTC र लोकसेवा प्राविधिक (Technical) ट्र्याक",
+    descriptionEn: "Computer Fundamentals, Data Structures & Algorithms, System Analysis (JAD/SDLC), OS, DBMS, Telecom/5G, and Engineering Math.",
+    descriptionHi: "कम्प्युटर आधारभूत, DSA, SAD, अपरेटिङ सिस्टम, DBMS, टेलिकम र इन्जिनियरिङ गणित।",
+    subjects: ["Technical MCQ", "Mathematics", "Computer Science"],
     icon: BookOpen,
     accent: "from-emerald-600 to-teal-600",
   },
   {
-    id: "current-gk",
-    titleEn: "Current Affairs & Static General Knowledge",
-    titleHi: "समसामयिकी एवं सामान्य ज्ञान",
-    descriptionEn: "Daily dynamic intelligence, national milestones, and static facts to stay ahead in competitive evaluation.",
-    descriptionHi: "प्रतियोगी परीक्षाओं में आगे रहने के लिए दैनिक समसामयिकी और महत्वपूर्ण सामान्य ज्ञान।",
-    subjects: ["Current Affairs", "GK"],
+    id: "loksewa-reasoning-ca",
+    titleEn: "Lok Sewa Paper I, Aptitude & Current Affairs",
+    titleHi: "लोकसेवा प्रथम पत्र, बौद्धिक परीक्षण र समसामयिकी",
+    descriptionEn: "Full Paper I Mocks, Logical/Numerical/Spatial Reasoning, Economy & 16th Plan, International Organizations (UN/SAARC/BIMSTEC), and Current Affairs.",
+    descriptionHi: "प्रथम पत्र नमुना सेट, तार्किक/संख्यात्मक परीक्षण, अर्थतन्त्र, १६औँ योजना र समसामयिकी।",
+    subjects: ["Loksewa GK", "Current Affairs", "General Knowledge", "GK"],
     icon: Sparkles,
     accent: "from-orange-500 to-amber-600",
   },
@@ -90,7 +91,7 @@ function MarketplaceContent() {
           setAllQuizzes(data.quizzes || []);
         }
       } catch (err) {
-        console.error("Failed to fetch quizzes", err);
+        logger.traceError("MarketplacePage:FetchQuizzes", "Failed to fetch quizzes", err);
       } finally {
         if (active) setLoading(false);
       }
@@ -200,7 +201,7 @@ function MarketplaceContent() {
   return (
     <div className="mx-auto max-w-[1120px] px-4 sm:px-6 py-8">
       {/* Top Banner / Hero */}
-      <div className="mb-8 rounded-2xl bg-white dark:bg-[#121215] border border-[#FED7AA]/60 dark:border-[#27272A] p-6 sm:p-8 shadow-[0_10px_30px_-5px_rgba(249,115,22,0.12),0_4px_12px_-4px_rgba(249,115,22,0.06)] hover:shadow-[0_20px_40px_-6px_rgba(249,115,22,0.20)] transition-all duration-300">
+      <div className="mb-8 rounded-2xl bg-white dark:bg-[#121215] border border-[#E2E8F0] dark:border-[#27272A] p-6 sm:p-8 shadow-sm transition-all duration-300">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
           <Link
             href="/"
@@ -274,7 +275,7 @@ function MarketplaceContent() {
       </div>
 
       {/* Filter Box: "Find a quiz" */}
-      <Card className="mb-8 p-5 sm:p-6 bg-white dark:bg-[#121215] border border-[#FED7AA]/70 dark:border-[#27272A] shadow-[0_10px_30px_-5px_rgba(249,115,22,0.14),0_4px_12px_-4px_rgba(249,115,22,0.08)] hover:shadow-[0_20px_40px_-6px_rgba(249,115,22,0.22)] transition-all duration-300">
+      <Card className="mb-8 p-5 sm:p-6 bg-white dark:bg-[#121215] border border-[#E2E8F0] dark:border-[#27272A] shadow-sm transition-all duration-300">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 pb-3 border-b border-[#E2E8F0] dark:border-[#27272A]">
           <div className="flex items-center gap-2">
             <Filter className="h-4 w-4 text-[#2563EB] dark:text-blue-400" />
@@ -286,6 +287,9 @@ function MarketplaceContent() {
           {/* View Mode Toggle Buttons */}
           <div className="inline-flex items-center p-1 rounded-xl bg-[#F1F5F9] dark:bg-[#18181C] border border-[#E2E8F0] dark:border-[#27272A]">
             <button
+              id="marketplace-view-tracks"
+              name="viewModeTracks"
+              type="button"
               onClick={() => setViewMode("tracks")}
               className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
                 viewMode === "tracks"
@@ -295,9 +299,12 @@ function MarketplaceContent() {
               title="View by Curated Exam Tracks"
             >
               <Layers className="h-3.5 w-3.5" />
-              <span>{t("Exam Tracks", "परीक्षा ट्रैक")}</span>
+              <span>{t("Exam Tracks", "परीक्षा ट्र्याक")}</span>
             </button>
             <button
+              id="marketplace-view-grid"
+              name="viewModeGrid"
+              type="button"
               onClick={() => setViewMode("grid")}
               className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
                 viewMode === "grid"
@@ -310,6 +317,9 @@ function MarketplaceContent() {
               <span>{t("Card Grid", "कार्ड ग्रिड")}</span>
             </button>
             <button
+              id="marketplace-view-table"
+              name="viewModeTable"
+              type="button"
               onClick={() => setViewMode("table")}
               className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
                 viewMode === "table"
@@ -319,7 +329,7 @@ function MarketplaceContent() {
               title="View as Compact Syllabus Table"
             >
               <List className="h-3.5 w-3.5" />
-              <span>{t("Syllabus List", "सिलेबस सूची")}</span>
+              <span>{t("Syllabus List", "पाठ्यक्रम सूची")}</span>
             </button>
           </div>
         </div>
@@ -329,8 +339,11 @@ function MarketplaceContent() {
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#94A3B8]" />
             <Input
+              id="marketplace-search"
+              name="search"
               type="text"
-              placeholder={t("Search title, description, or subject", "शीर्षक, विवरण या विषय खोजें")}
+              maxLength={120}
+              placeholder={t("Search title, description, or subject", "शीर्षक, विवरण वा विषय खोज्नुहोस्")}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="pl-9 text-xs sm:text-sm bg-white dark:bg-[#18181B] dark:border-[#27272A] dark:text-[#FAFAFA]"
@@ -340,11 +353,14 @@ function MarketplaceContent() {
           {/* Subject Dropdown */}
           <div>
             <select
+              id="marketplace-subject"
+              name="subject"
+              aria-label="Filter by subject"
               value={selectedSubject}
               onChange={(e) => setSelectedSubject(e.target.value)}
               className="w-full h-10 px-3 rounded-[10px] border border-[#E2E8F0] dark:border-[#27272A] bg-white dark:bg-[#18181B] text-xs sm:text-sm text-[#0F2A5C] dark:text-[#FAFAFA] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
             >
-              <option value="All">{t("All Subjects", "सभी विषय")}</option>
+              <option value="All">{t("All Subjects", "सबै विषयहरू")}</option>
               {availableCategories
                 .filter((s) => s !== "All")
                 .map((subj) => (
@@ -358,6 +374,9 @@ function MarketplaceContent() {
           {/* Sort Dropdown */}
           <div>
             <select
+              id="marketplace-sort"
+              name="sortBy"
+              aria-label="Sort quizzes"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as "newest" | "oldest")}
               className="w-full h-10 px-3 rounded-[10px] border border-[#E2E8F0] dark:border-[#27272A] bg-white dark:bg-[#18181B] text-xs sm:text-sm text-[#0F2A5C] dark:text-[#FAFAFA] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
@@ -376,13 +395,16 @@ function MarketplaceContent() {
               {t("Language:", "भाषा:")}
             </span>
             {[
-              { id: "ALL" as const, label: t("All languages", "सभी भाषाएं") },
-              { id: "EN" as const, label: t("English", "अंग्रेज़ी") },
-              { id: "HI" as const, label: t("Hindi", "हिन्दी") },
-              { id: "BOTH" as const, label: t("English and Hindi", "अंग्रेज़ी और हिन्दी") },
+              { id: "ALL" as const, label: t("All languages", "सबै भाषाहरू") },
+              { id: "EN" as const, label: t("English", "अंग्रेजी") },
+              { id: "HI" as const, label: t("Nepali (नेपाली)", "नेपाली") },
+              { id: "BOTH" as const, label: t("English & Nepali", "अंग्रेजी र नेपाली") },
             ].map((lang) => (
               <button
                 key={lang.id}
+                id={`marketplace-lang-${lang.id.toLowerCase()}`}
+                name="languageFilter"
+                type="button"
                 onClick={() => setSelectedLanguage(lang.id)}
                 className={`rounded-full px-3 py-1 text-xs font-semibold transition-all ${
                   selectedLanguage === lang.id
@@ -404,6 +426,8 @@ function MarketplaceContent() {
             )}
           >
             <input
+              id="marketplace-partner-only"
+              name="partnerOnly"
               type="checkbox"
               checked={partnerOnly}
               onChange={(e) => setPartnerOnly(e.target.checked)}
@@ -424,6 +448,9 @@ function MarketplaceContent() {
             return (
               <button
                 key={subj}
+                id={`marketplace-cat-${subj.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+                name="categoryTab"
+                type="button"
                 onClick={() => setSelectedSubject(subj)}
                 className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition-all ${
                   isSelected
@@ -488,7 +515,7 @@ function MarketplaceContent() {
             const TrackIcon = track.icon;
 
             return (
-              <div key={track.id} className="rounded-2xl border border-[#FED7AA]/60 dark:border-[#27272A] bg-[#FAFBFD] dark:bg-[#141418] p-5 sm:p-7 space-y-6 shadow-[0_10px_30px_-6px_rgba(249,115,22,0.12)] hover:shadow-[0_22px_45px_-8px_rgba(249,115,22,0.22)] transition-all duration-300">
+              <div key={track.id} className="rounded-2xl border border-[#E2E8F0] dark:border-[#27272A] bg-[#FAFBFD] dark:bg-[#141418] p-5 sm:p-7 space-y-6 shadow-sm transition-all duration-300">
                 {/* Track Header */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E2E8F0] dark:border-[#27272A]">
                   <div className="flex items-start gap-3">
@@ -528,7 +555,7 @@ function MarketplaceContent() {
             if (otherQuizzes.length === 0) return null;
 
             return (
-              <div className="rounded-2xl border border-[#FED7AA]/60 dark:border-[#27272A] bg-[#FAFBFD] dark:bg-[#141418] p-5 sm:p-7 space-y-6 shadow-[0_10px_30px_-6px_rgba(249,115,22,0.12)] hover:shadow-[0_22px_45px_-8px_rgba(249,115,22,0.22)] transition-all duration-300">
+              <div className="rounded-2xl border border-[#E2E8F0] dark:border-[#27272A] bg-[#FAFBFD] dark:bg-[#141418] p-5 sm:p-7 space-y-6 shadow-sm transition-all duration-300">
                 <div className="flex items-center gap-2 pb-4 border-b border-[#E2E8F0] dark:border-[#27272A]">
                   <h2 className="text-lg sm:text-xl font-bold text-[#0F2A5C] dark:text-[#FAFAFA]">
                     {t("Special & Additional Competitions", "विशेष एवं अतिरिक्त प्रतियोगिताएं")}
@@ -563,7 +590,7 @@ function MarketplaceContent() {
 
       {/* 3. VIEW MODE: COMPACT SYLLABUS LIST VIEW (Matrix Table for serious students) */}
       {!loading && quizzes.length > 0 && viewMode === "table" && (
-        <div className="rounded-2xl border border-[#FED7AA]/70 dark:border-[#27272A] bg-white dark:bg-[#121215] p-5 sm:p-6 space-y-3 shadow-[0_10px_30px_-5px_rgba(249,115,22,0.14)]">
+        <div className="rounded-2xl border border-[#E2E8F0] dark:border-[#27272A] bg-white dark:bg-[#121215] p-5 sm:p-6 space-y-3 shadow-sm">
           <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0] dark:border-[#27272A]">
             <div>
               <h3 className="text-base font-bold text-[#0F2A5C] dark:text-[#FAFAFA]">

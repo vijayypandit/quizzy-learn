@@ -446,7 +446,7 @@ export default function TakeQuizPage({ params }: { params: { id: string } }) {
               <ul className="list-disc list-inside space-y-1 text-[#475569] pl-1 leading-relaxed">
                 <li>{t("The timer starts as soon as you begin the quiz.", "क्विज़ शुरू करते ही समय गिनना शुरू हो जाएगा।")}</li>
                 <li>{t("Your answers are saved automatically as you answer.", "आपके जवाब देते ही वे अपने-आप सहेजे जाएंगे।")}</li>
-                <li>{t("You can switch between English and Hindi at any time during the quiz.", "क्विज़ के दौरान आप कभी भी अंग्रेज़ी और हिंदी के बीच भाषा बदल सकते हैं।")}</li>
+                <li>{t("You can switch between English and Nepali at any time during the quiz.", "क्विजको समयमा तपाईं जुनसुकै बेला अंग्रेजी र नेपाली भाषा बीच परिवर्तन गर्न सक्नुहुन्छ।")}</li>
                 <li>{t("Auto-submission triggers automatically when the countdown timer reaches zero.", "टाइमर शून्य पर पहुंचते ही स्वतः सबमिशन सक्रिय हो जाएगा।")}</li>
               </ul>
             </div>

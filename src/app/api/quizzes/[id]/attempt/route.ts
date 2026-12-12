@@ -21,7 +21,7 @@ const AttemptSubmissionSchema = z.object({
       questionId: z.string().min(1),
       selectedIndex: z.number().int().min(0).max(3).nullable(),
     })
-  ).max(30),
+  ).max(100),
 });
 
 export const dynamic = "force-dynamic";

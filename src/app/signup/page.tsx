@@ -185,11 +185,16 @@ export default function SignupPage() {
             )}
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-[#0F2A5C] dark:text-[#FAFAFA]">
+              <label htmlFor="signup-name" className="text-sm font-medium text-[#0F2A5C] dark:text-[#FAFAFA]">
                 Full name
               </label>
               <Input
+                id="signup-name"
+                name="name"
                 type="text"
+                autoComplete="name"
+                minLength={2}
+                maxLength={100}
                 placeholder="Your full name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -198,11 +203,15 @@ export default function SignupPage() {
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-[#0F2A5C] dark:text-[#FAFAFA]">
+              <label htmlFor="signup-email" className="text-sm font-medium text-[#0F2A5C] dark:text-[#FAFAFA]">
                 Email
               </label>
               <Input
+                id="signup-email"
+                name="email"
                 type="email"
+                autoComplete="email"
+                maxLength={254}
                 placeholder="you@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -211,22 +220,28 @@ export default function SignupPage() {
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-[#0F2A5C] dark:text-[#FAFAFA]">
+              <label htmlFor="signup-password" className="text-sm font-medium text-[#0F2A5C] dark:text-[#FAFAFA]">
                 Password
               </label>
               <Input
+                id="signup-password"
+                name="password"
                 type="password"
+                autoComplete="new-password"
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 minLength={6}
+                maxLength={128}
               />
             </div>
 
             {/* Optional Institute / Teacher Registration Checkbox */}
-            <label className="flex items-start gap-2.5 rounded-xl border border-[#E2E8F0] dark:border-[#27272A] bg-[#F8FAFC] dark:bg-[#18181B] p-3 cursor-pointer hover:border-[#F97316]/60 transition-colors">
+            <label htmlFor="signup-register-institute" className="flex items-start gap-2.5 rounded-xl border border-[#E2E8F0] dark:border-[#27272A] bg-[#F8FAFC] dark:bg-[#18181B] p-3 cursor-pointer hover:border-[#F97316]/60 transition-colors">
               <input
+                id="signup-register-institute"
+                name="registerAsInstitute"
                 type="checkbox"
                 checked={registerAsInstitute}
                 onChange={(e) => setRegisterAsInstitute(e.target.checked)}
@@ -245,24 +260,31 @@ export default function SignupPage() {
             {registerAsInstitute && (
               <div className="space-y-3 rounded-xl border border-[#FED7AA] dark:border-orange-900/50 bg-[#FFF7ED]/50 dark:bg-orange-950/20 p-3.5 animate-in fade-in">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#0F2A5C] dark:text-[#FAFAFA]">
+                  <label htmlFor="signup-org-name" className="text-xs font-semibold text-[#0F2A5C] dark:text-[#FAFAFA]">
                     Organization / Institute Name *
                   </label>
                   <Input
+                    id="signup-org-name"
+                    name="organizationName"
                     type="text"
-                    placeholder="e.g., Apex Science Academy"
+                    minLength={2}
+                    maxLength={120}
+                    placeholder="e.g., Kathmandu Loksewa Academy"
                     value={organizationName}
                     onChange={(e) => setOrganizationName(e.target.value)}
                     required={registerAsInstitute}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#0F2A5C] dark:text-[#FAFAFA]">
+                  <label htmlFor="signup-org-purpose" className="text-xs font-semibold text-[#0F2A5C] dark:text-[#FAFAFA]">
                     Purpose (Optional)
                   </label>
                   <Input
+                    id="signup-org-purpose"
+                    name="organizationPurpose"
                     type="text"
-                    placeholder="e.g., Competitive Exam Coaching & Certification"
+                    maxLength={240}
+                    placeholder="e.g., Loksewa & Technical Exam Coaching"
                     value={organizationPurpose}
                     onChange={(e) => setOrganizationPurpose(e.target.value)}
                   />
@@ -270,7 +292,7 @@ export default function SignupPage() {
               </div>
             )}
 
-            <Button type="submit" className="w-full" disabled={loading}>
+            <Button id="signup-submit-btn" name="signupSubmit" type="submit" className="w-full" disabled={loading}>
               {loading
                 ? "Creating account..."
                 : registerAsInstitute

@@ -117,6 +117,9 @@ export function Header() {
         <div className="flex items-center gap-2.5 sm:gap-3">
           {/* Dark / Light Mode Switcher - to the left of the Language switcher */}
           <button
+            id="theme-toggle-btn"
+            name="themeToggle"
+            type="button"
             onClick={toggleTheme}
             className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-[#E2E8F0] dark:border-[#27272A] bg-white dark:bg-[#18181B] text-[#475569] dark:text-[#A1A1AA] hover:bg-[#F8FAFC] dark:hover:bg-[#27272A] hover:text-[#F97316] dark:hover:text-[#F97316] transition-all"
             aria-label="Toggle dark/light theme"
@@ -131,13 +134,16 @@ export function Header() {
 
           {/* Language Switcher */}
           <button
+            id="language-toggle-btn"
+            name="languageToggle"
+            type="button"
             onClick={() => setLanguage(language === "en" ? "hi" : "en")}
             className="flex items-center gap-1.5 rounded-[10px] border border-[#E2E8F0] dark:border-[#27272A] bg-white dark:bg-[#18181B] px-3 py-1.5 text-sm text-[#475569] dark:text-[#A1A1AA] hover:bg-[#F8FAFC] dark:hover:bg-[#27272A] hover:text-[#2563EB] dark:hover:text-[#FAFAFA] transition-colors"
             aria-label="Toggle language"
           >
             <Globe className="h-4 w-4 text-[#2563EB] dark:text-[#60A5FA]" />
-            <span className="hidden sm:inline">{language === "en" ? "English" : "अंग्रेज़ी"}</span>
-            <span className="sm:hidden">{language === "en" ? "EN" : "HI"}</span>
+            <span className="hidden sm:inline">{language === "en" ? "English" : "नेपाली"}</span>
+            <span className="sm:hidden">{language === "en" ? "EN" : "NE"}</span>
           </button>
 
           {/* Auth Status / Sign In */}
@@ -173,6 +179,9 @@ export function Header() {
 
           {/* Mobile menu toggle */}
           <button
+            id="mobile-menu-toggle-btn"
+            name="mobileMenuToggle"
+            type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="md:hidden flex h-9 w-9 items-center justify-center rounded-[10px] border border-[#E2E8F0] dark:border-[#27272A] bg-white dark:bg-[#18181B] text-[#475569] dark:text-[#A1A1AA] hover:bg-[#F8FAFC] dark:hover:bg-[#27272A]"
             aria-label="Toggle menu"

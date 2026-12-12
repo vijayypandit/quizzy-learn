@@ -34,7 +34,7 @@ export function ChartCard({
   children,
 }: ChartContainerProps) {
   return (
-    <div className="rounded-2xl border border-[#FED7AA]/40 dark:border-[#27272A] bg-white dark:bg-[#121215] p-5 shadow-[0_6px_18px_-5px_rgba(249,115,22,0.06)] flex flex-col">
+    <div className="rounded-2xl border border-[#E2E8F0] dark:border-[#27272A] bg-white dark:bg-[#121215] p-5 shadow-sm flex flex-col">
       <div className="mb-4">
         <h3 className="text-sm font-bold text-[#0F2A5C] dark:text-[#FAFAFA]">{title}</h3>
         {subtitle && (

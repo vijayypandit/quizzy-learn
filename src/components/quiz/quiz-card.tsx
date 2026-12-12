@@ -52,6 +52,30 @@ interface QuizCardProps {
 // Subject color accent mappings for professional visual hierarchy
 function getSubjectTheme(subject: string) {
   const s = subject.toLowerCase();
+  if (s.includes("technical") || s.includes("computer")) {
+    return {
+      border: "border-l-cyan-500",
+      badgeBg: "bg-cyan-50 dark:bg-cyan-950/40",
+      badgeText: "text-cyan-700 dark:text-cyan-300 border-cyan-200 dark:border-cyan-800",
+      dot: "bg-cyan-500",
+    };
+  }
+  if (s.includes("math")) {
+    return {
+      border: "border-l-violet-500",
+      badgeBg: "bg-violet-50 dark:bg-violet-950/40",
+      badgeText: "text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-800",
+      dot: "bg-violet-500",
+    };
+  }
+  if (s.includes("nepal") || s.includes("loksewa") || s.includes("public service")) {
+    return {
+      border: "border-l-teal-500",
+      badgeBg: "bg-teal-50 dark:bg-teal-950/40",
+      badgeText: "text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800",
+      dot: "bg-teal-500",
+    };
+  }
   if (s.includes("bio")) {
     return {
       border: "border-l-emerald-500",
@@ -123,9 +147,9 @@ export function QuizCard({ quiz }: QuizCardProps) {
 
   const langLabel =
     quiz.language === "BOTH"
-      ? "Bilingual (HI/EN)"
+      ? "Bilingual (EN/NE)"
       : quiz.language === "HI"
-      ? "Hindi (हिन्दी)"
+      ? "Nepali (नेपाली)"
       : "English";
 
   const handleShare = async (e?: React.MouseEvent) => {
@@ -176,7 +200,7 @@ export function QuizCard({ quiz }: QuizCardProps) {
   };
 
   return (
-    <Card className={`relative overflow-hidden flex flex-col justify-between border-l-4 ${theme.border} border-t border-r border-b border-[#FED7AA]/45 dark:border-[#27272A] bg-white dark:bg-[#121215] shadow-[0_8px_22px_-6px_rgba(249,115,22,0.08),0_3px_10px_-4px_rgba(249,115,22,0.05)] hover:shadow-[0_18px_36px_-8px_rgba(249,115,22,0.16),0_8px_18px_-6px_rgba(249,115,22,0.10)] dark:shadow-[0_10px_30px_-5px_rgba(249,115,22,0.08),0_4px_12px_rgba(0,0,0,0.7)] dark:hover:shadow-[0_24px_45px_-6px_rgba(249,115,22,0.16),0_12px_24px_rgba(0,0,0,0.85)] hover:-translate-y-1.5 hover:scale-[1.015] hover:border-[#FB923C]/60 dark:hover:border-[#F97316]/50 transition-all duration-300 ease-out rounded-2xl group`}>
+    <Card className={`relative overflow-hidden flex flex-col justify-between border-l-4 ${theme.border} border-t border-r border-b border-[#E2E8F0] dark:border-[#27272A] bg-white dark:bg-[#121215] shadow-sm hover:shadow-md hover:-translate-y-1 hover:border-[#CBD5E1] dark:hover:border-[#3F3F46] transition-all duration-300 ease-out rounded-2xl group`}>
       {/* Challenge Gold Diagonal Ribbon */}
       {quiz.isChallenge && (
         <div className="absolute top-0 right-0 w-28 h-28 overflow-hidden pointer-events-none z-10">
@@ -234,6 +258,7 @@ export function QuizCard({ quiz }: QuizCardProps) {
           <p className={expanded ? "" : "line-clamp-2"}>{description}</p>
           {description && description.length > 80 && (
             <button
+              type="button"
               onClick={() => setExpanded(!expanded)}
               className="text-[#2563EB] dark:text-blue-400 hover:underline font-semibold text-xs mt-1 block"
             >
@@ -387,7 +412,7 @@ export function QuizRowItem({ quiz }: { quiz: QuizCardData }) {
   };
 
   return (
-    <div className={`p-4 rounded-xl border border-[#FED7AA]/40 dark:border-[#27272A] bg-white dark:bg-[#121215] flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-300 hover:-translate-y-1 shadow-[0_6px_16px_-4px_rgba(249,115,22,0.06)] hover:shadow-[0_12px_24px_-5px_rgba(249,115,22,0.13)] hover:border-[#FB923C]/50 border-l-4 ${theme.border}`}>
+    <div className={`p-4 rounded-xl border border-[#E2E8F0] dark:border-[#27272A] bg-white dark:bg-[#121215] flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all duration-300 hover:-translate-y-0.5 shadow-sm hover:shadow-md hover:border-[#CBD5E1] border-l-4 ${theme.border}`}>
       {/* Left: Info */}
       <div className="flex-1 space-y-1.5 min-w-0">
         <div className="flex flex-wrap items-center gap-2">
@@ -431,6 +456,7 @@ export function QuizRowItem({ quiz }: { quiz: QuizCardData }) {
       {/* Right: Actions */}
       <div className="flex items-center gap-2 shrink-0">
         <button
+          type="button"
           onClick={handleShare}
           className="h-8 px-2.5 rounded-lg border border-[#E2E8F0] dark:border-[#27272A] text-xs font-semibold text-[#475569] dark:text-[#A1A1AA] hover:text-[#2563EB] dark:hover:text-blue-400 transition-colors"
           title="Share test"

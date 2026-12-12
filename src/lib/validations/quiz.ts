@@ -14,11 +14,14 @@ export const SUBJECT_OPTIONS = [
   "GK",
   "History",
   "History of Nepal",
+  "Loksewa GK",
   "Mathematics",
   "Physics",
   "Politics",
   "Polity",
+  "Public Service (Loksewa)",
   "Solar System",
+  "Technical MCQ",
   "World Map",
 ] as const;
 

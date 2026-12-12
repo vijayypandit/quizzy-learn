@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -14,6 +14,11 @@ import {
   Eye,
   X,
   AlertCircle,
+  FileSpreadsheet,
+  Upload,
+  Download,
+  CheckCircle2,
+  ShieldAlert,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -67,9 +72,20 @@ function CreateQuizContent() {
   // Errors for Step 1
   const [step1Errors, setStep1Errors] = useState<Record<string, string>>({});
 
+  // Role access check (Admin & Teacher only; not Student)
+  const [authLoaded, setAuthLoaded] = useState(false);
+  const [userRole, setUserRole] = useState<string | null>(null);
+
   // Step 2: Questions list
   const [questions, setQuestions] = useState<QuestionFormValues[]>([]);
   const [step2Error, setStep2Error] = useState<string | null>(null);
+
+  // Excel / CSV bulk import state
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [importingSheet, setImportingSheet] = useState(false);
+  const [importMode, setImportMode] = useState<"append" | "replace">("append");
+  const [importWarnings, setImportWarnings] = useState<string[]>([]);
+  const [importSuccess, setImportSuccess] = useState<string | null>(null);
 
   // Question editing / adding modal state
   const [isQuestionModalOpen, setIsQuestionModalOpen] = useState(false);
@@ -84,6 +100,26 @@ function CreateQuizContent() {
 
   // Preview question modal state
   const [previewQuestion, setPreviewQuestion] = useState<QuestionFormValues | null>(null);
+
+  // Check authenticated role on mount
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : { user: null }))
+      .then((d) => {
+        if (!active) return;
+        setUserRole(d?.user?.role || null);
+      })
+      .catch(() => {
+        if (active) setUserRole(null);
+      })
+      .finally(() => {
+        if (active) setAuthLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Load existing quiz when ?edit=<id> is provided
   useEffect(() => {
@@ -321,6 +357,205 @@ function CreateQuizContent() {
     }
   };
 
+  const handleSpreadsheetUpload = async (file: File | undefined) => {
+    if (!file) return;
+    setStep2Error(null);
+    setImportWarnings([]);
+    setImportSuccess(null);
+    setImportingSheet(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const response = await fetch("/api/quizzes/import-questions", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        setStep2Error(data.error || "Failed to import questions from file.");
+        if (Array.isArray(data.errors)) {
+          setImportWarnings(data.errors);
+        }
+        return;
+      }
+
+      const imported: QuestionFormValues[] = Array.isArray(data.questions) ? data.questions : [];
+      const rowWarnings: string[] = Array.isArray(data.errors) ? data.errors : [];
+
+      if (importMode === "replace") {
+        const sliced = imported.slice(0, 30);
+        setQuestions(sliced);
+        setImportSuccess(`Replaced quiz questions with ${sliced.length} imported question(s).`);
+        toast(`Imported ${sliced.length} questions`, "success");
+      } else {
+        const remainingSlots = Math.max(0, 30 - questions.length);
+        if (remainingSlots === 0) {
+          setStep2Error("Quiz already has 30 questions. Switch to Replace mode or remove some questions first.");
+          return;
+        }
+        const toAdd = imported.slice(0, remainingSlots);
+        setQuestions((prev) => [...prev, ...toAdd]);
+        if (imported.length > remainingSlots) {
+          rowWarnings.unshift(
+            `Only ${toAdd.length} of ${imported.length} questions were added because a quiz is capped at 30 questions.`
+          );
+        }
+        setImportSuccess(`Added ${toAdd.length} question(s) from ${file.name}.`);
+        toast(`Added ${toAdd.length} questions from ${file.name}`, "success");
+      }
+
+      if (rowWarnings.length > 0) {
+        setImportWarnings(rowWarnings);
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to upload spreadsheet.";
+      setStep2Error(msg);
+      toast(msg, "error");
+    } finally {
+      setImportingSheet(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  };
+
+  const canCreateQuiz = userRole === "CREATOR" || userRole === "SUPER_ADMIN";
+
+  if (!authLoaded) {
+    return (
+      <div className="mx-auto max-w-[1120px] px-4 sm:px-6 py-16">
+        <Card className="p-10 text-center text-sm text-[#64748B]">
+          Verifying creator access...
+        </Card>
+      </div>
+    );
+  }
+
+  if (!canCreateQuiz) {
+    return (
+      <div className="mx-auto max-w-[620px] px-4 sm:px-6 py-16">
+        <Card className="p-8 text-center space-y-4">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
+            <ShieldAlert className="h-6 w-6" />
+          </div>
+          <h1 className="text-xl font-bold text-[#0F2A5C]">
+            {t("Creator or Admin Access Required", "निर्माता या एडमिन एक्सेस आवश्यक है")}
+          </h1>
+          <p className="text-sm text-[#475569]">
+            {userRole === "LEARNER"
+              ? "Student accounts cannot create quizzes or upload question spreadsheets. Sign in as a Teacher (Approved Organization) or Admin."
+              : "Please sign in with an approved Teacher / Organization or Admin account to create quizzes."}
+          </p>
+          <div className="flex items-center justify-center gap-3 pt-2">
+            <Link href="/marketplace">
+              <Button variant="outline">Browse Quizzes</Button>
+            </Link>
+            <Link href="/login">
+              <Button variant="primary">Sign In</Button>
+            </Link>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  const excelUploaderPanel = (
+    <div className="mb-6 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-4 sm:p-5">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-sm font-bold text-[#0F2A5C]">
+            <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+            <span>{t("Bulk Upload Questions via Excel / CSV", "Excel / CSV से प्रश्न अपलोड करें")}</span>
+            {questions.length > 0 && (
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                {questions.length} / 30 loaded
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-[#475569]">
+            Upload an <code>.xlsx</code> or <code>.csv</code> sheet with columns:{" "}
+            <strong>Question, Option A, Option B, Option C, Option D, Correct Answer</strong>{" "}
+            (A/B/C/D, 1–4, or option text), plus optional <strong>Marks</strong> and{" "}
+            <strong>Explanation</strong>.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-white p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setImportMode("append")}
+              className={`rounded-md px-2.5 py-1 font-semibold transition ${
+                importMode === "append"
+                  ? "bg-[#2563EB] text-white"
+                  : "text-[#64748B] hover:text-[#0F2A5C]"
+              }`}
+            >
+              Append
+            </button>
+            <button
+              type="button"
+              onClick={() => setImportMode("replace")}
+              className={`rounded-md px-2.5 py-1 font-semibold transition ${
+                importMode === "replace"
+                  ? "bg-[#2563EB] text-white"
+                  : "text-[#64748B] hover:text-[#0F2A5C]"
+              }`}
+            >
+              Replace
+            </button>
+          </div>
+
+          <a href="/api/quizzes/import-questions/template" download="quiz-questions-template.xlsx">
+            <Button type="button" variant="outline" size="sm">
+              <Download className="h-3.5 w-3.5 mr-1.5" />
+              <span>Template (.xlsx)</span>
+            </Button>
+          </a>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".xlsx,.csv"
+            className="hidden"
+            onChange={(e) => handleSpreadsheetUpload(e.target.files?.[0])}
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={importingSheet || (importMode === "append" && questions.length >= 30)}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <Upload className="h-3.5 w-3.5 mr-1.5" />
+            <span>{importingSheet ? "Importing..." : "Upload Excel / CSV"}</span>
+          </Button>
+        </div>
+      </div>
+
+      {importSuccess && (
+        <div className="mt-3 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+          <span>{importSuccess}</span>
+        </div>
+      )}
+
+      {importWarnings.length > 0 && (
+        <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-1">
+          <p className="font-semibold">Row notes / skipped rows:</p>
+          <ul className="list-disc pl-4 space-y-0.5 max-h-32 overflow-y-auto">
+            {importWarnings.map((w, i) => (
+              <li key={i}>{w}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className="mx-auto max-w-[1120px] px-4 sm:px-6 py-8">
       {/* Top Header */}
@@ -381,17 +616,24 @@ function CreateQuizContent() {
             {t("Step 1: Basic Information", "चरण 1: मूल जानकारी")}
           </h2>
 
+          {excelUploaderPanel}
+
           <div className="space-y-6">
             {/* Title EN & HI */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="text-xs font-semibold text-[#0F2A5C] mb-1.5 block">
-                  {t("Quiz Title (English) *", "प्रश्नोत्तरी शीर्षक (अंग्रेज़ी) *")}
+                <label htmlFor="quiz-title-en" className="text-xs font-semibold text-[#0F2A5C] mb-1.5 block">
+                  {t("Quiz Title (English) *", "क्विज शीर्षक (अंग्रेजी) *")}
                 </label>
                 <Input
+                  id="quiz-title-en"
+                  name="titleEn"
+                  required
+                  minLength={3}
+                  maxLength={160}
                   value={titleEn}
                   onChange={(e) => setTitleEn(e.target.value)}
-                  placeholder="e.g. World Map (Global Geography)"
+                  placeholder="e.g. Nepal Loksewa GK & Technical MCQ Set"
                   className={step1Errors.titleEn ? "border-red-500" : ""}
                 />
                 {step1Errors.titleEn && (
@@ -400,28 +642,36 @@ function CreateQuizContent() {
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-[#0F2A5C] mb-1.5 block">
-                  {t("Quiz Title (Hindi / Bilingual)", "प्रश्नोत्तरी शीर्षक (हिन्दी / द्विभाषी)")}
+                <label htmlFor="quiz-title-ne" className="text-xs font-semibold text-[#0F2A5C] mb-1.5 block">
+                  {t("Quiz Title (Nepali / Bilingual)", "क्विज शीर्षक (नेपाली / द्विभाषी)")}
                 </label>
                 <Input
+                  id="quiz-title-ne"
+                  name="titleHi"
+                  maxLength={160}
                   value={titleHi}
                   onChange={(e) => setTitleHi(e.target.value)}
-                  placeholder="e.g. विश्व मानचित्र (World Map)"
+                  placeholder="e.g. नेपाल लोकसेवा सामान्य ज्ञान र प्राविधिक"
                 />
               </div>
             </div>
 
-            {/* Description EN & HI */}
+            {/* Description EN & NE */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="text-xs font-semibold text-[#0F2A5C] mb-1.5 block">
-                  {t("Description (English) *", "विवरण (अंग्रेज़ी) *")}
+                <label htmlFor="quiz-description-en" className="text-xs font-semibold text-[#0F2A5C] mb-1.5 block">
+                  {t("Description (English) *", "विवरण (अंग्रेजी) *")}
                 </label>
                 <textarea
+                  id="quiz-description-en"
+                  name="descriptionEn"
+                  required
+                  minLength={5}
+                  maxLength={1000}
                   rows={3}
                   value={descriptionEn}
                   onChange={(e) => setDescriptionEn(e.target.value)}
-                  placeholder="Describe the topics and key knowledge areas tested..."
+                  placeholder="Describe the Loksewa / Technical MCQ topics and key knowledge areas tested..."
                   className={`w-full rounded-[10px] border p-3 text-xs sm:text-sm text-[#0F2A5C] focus:outline-none focus:ring-2 focus:ring-[#2563EB] ${
                     step1Errors.descriptionEn ? "border-red-500" : "border-[#E2E8F0]"
                   }`}
@@ -432,14 +682,17 @@ function CreateQuizContent() {
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-[#0F2A5C] mb-1.5 block">
-                  {t("Description (Hindi)", "विवरण (हिन्दी)")}
+                <label htmlFor="quiz-description-ne" className="text-xs font-semibold text-[#0F2A5C] mb-1.5 block">
+                  {t("Description (Nepali)", "विवरण (नेपाली)")}
                 </label>
                 <textarea
+                  id="quiz-description-ne"
+                  name="descriptionHi"
+                  maxLength={1000}
                   rows={3}
                   value={descriptionHi}
                   onChange={(e) => setDescriptionHi(e.target.value)}
-                  placeholder="परीक्षण किए जाने वाले प्रमुख विषयों का विवरण लिखें..."
+                  placeholder="परीक्षण गरिने मुख्य विषयहरूको विवरण लेख्नुहोस्..."
                   className="w-full rounded-[10px] border border-[#E2E8F0] p-3 text-xs sm:text-sm text-[#0F2A5C] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
                 />
               </div>
@@ -448,10 +701,13 @@ function CreateQuizContent() {
             {/* Subject, Language, Duration, Passing% */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
-                <label className="text-xs font-semibold text-[#0F2A5C] mb-1.5 block">
+                <label htmlFor="quiz-subject" className="text-xs font-semibold text-[#0F2A5C] mb-1.5 block">
                   {t("Subject *", "विषय *")}
                 </label>
                 <select
+                  id="quiz-subject"
+                  name="subject"
+                  required
                   value={subject}
                   onChange={(e) => setSubject(e.target.value as (typeof SUBJECT_OPTIONS)[number])}
                   className="w-full h-10 px-3 rounded-[10px] border border-[#E2E8F0] bg-white text-xs sm:text-sm text-[#0F2A5C] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
@@ -465,26 +721,32 @@ function CreateQuizContent() {
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-[#0F2A5C] mb-1.5 block">
+                <label htmlFor="quiz-language" className="text-xs font-semibold text-[#0F2A5C] mb-1.5 block">
                   {t("Language *", "भाषा *")}
                 </label>
                 <select
+                  id="quiz-language"
+                  name="language"
+                  required
                   value={language}
                   onChange={(e) => setLanguage(e.target.value as "EN" | "HI" | "BOTH")}
                   className="w-full h-10 px-3 rounded-[10px] border border-[#E2E8F0] bg-white text-xs sm:text-sm text-[#0F2A5C] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
                 >
                   <option value="EN">English (EN)</option>
-                  <option value="HI">Hindi (HI)</option>
-                  <option value="BOTH">Bilingual (EN + HI)</option>
+                  <option value="HI">Nepali (नेपाली)</option>
+                  <option value="BOTH">Bilingual (English + Nepali)</option>
                 </select>
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-[#0F2A5C] mb-1.5 block">
-                  {t("Duration (Minutes) *", "अवधि (मिनट) *")}
+                <label htmlFor="quiz-duration" className="text-xs font-semibold text-[#0F2A5C] mb-1.5 block">
+                  {t("Duration (Minutes) *", "अवधि (मिनेट) *")}
                 </label>
                 <Input
+                  id="quiz-duration"
+                  name="durationMinutes"
                   type="number"
+                  required
                   min={1}
                   max={180}
                   value={durationMinutes}
@@ -493,11 +755,14 @@ function CreateQuizContent() {
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-[#0F2A5C] mb-1.5 block">
+                <label htmlFor="quiz-passing-percent" className="text-xs font-semibold text-[#0F2A5C] mb-1.5 block">
                   {t("Passing Percentage (%) *", "उत्तीर्ण प्रतिशत (%) *")}
                 </label>
                 <Input
+                  id="quiz-passing-percent"
+                  name="passingPercent"
                   type="number"
+                  required
                   min={1}
                   max={100}
                   value={passingPercent}
@@ -509,10 +774,12 @@ function CreateQuizContent() {
             {/* Start and End Datetime */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="text-xs font-semibold text-[#0F2A5C] mb-1.5 block">
-                  {t("Scheduled Start (IST)", "शुरू होने का समय (IST)")}
+                <label htmlFor="quiz-start-at" className="text-xs font-semibold text-[#0F2A5C] mb-1.5 block">
+                  {t("Scheduled Start (NPT)", "सुरु हुने समय (NPT)")}
                 </label>
                 <Input
+                  id="quiz-start-at"
+                  name="startAt"
                   type="datetime-local"
                   value={startAt}
                   onChange={(e) => setStartAt(e.target.value)}
@@ -520,10 +787,12 @@ function CreateQuizContent() {
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-[#0F2A5C] mb-1.5 block">
-                  {t("Scheduled End (IST)", "समाप्त होने का समय (IST)")}
+                <label htmlFor="quiz-end-at" className="text-xs font-semibold text-[#0F2A5C] mb-1.5 block">
+                  {t("Scheduled End (NPT)", "समाप्त हुने समय (NPT)")}
                 </label>
                 <Input
+                  id="quiz-end-at"
+                  name="endAt"
                   type="datetime-local"
                   value={endAt}
                   onChange={(e) => setEndAt(e.target.value)}
@@ -642,10 +911,12 @@ function CreateQuizContent() {
 
           {step2Error && (
             <div className="mb-4 flex items-center gap-2 rounded-[10px] bg-red-50 p-3 text-xs text-red-600">
-              <AlertCircle className="h-4 w-4" />
+              <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{step2Error}</span>
             </div>
           )}
+
+          {excelUploaderPanel}
 
           {/* Questions list */}
           {questions.length === 0 ? (
@@ -894,23 +1165,30 @@ function CreateQuizContent() {
                   {t("Question Text (English) *", "प्रश्न पाठ (अंग्रेज़ी) *")}
                 </label>
                 <textarea
+                  id="question-text-en"
+                  name="questionTextEn"
+                  required
+                  maxLength={1000}
                   rows={2}
                   value={questionTextEn}
                   onChange={(e) => setQuestionTextEn(e.target.value)}
-                  placeholder="e.g. Which continent is known as the Dark Continent?"
+                  placeholder="e.g. Which is the longest river in Nepal?"
                   className="w-full rounded-[10px] border border-[#E2E8F0] p-2.5 text-xs sm:text-sm text-[#0F2A5C] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-[#0F2A5C] mb-1.5 block">
-                  {t("Question Text (Hindi)", "प्रश्न पाठ (हिन्दी)")}
+                <label htmlFor="question-text-ne" className="text-xs font-semibold text-[#0F2A5C] mb-1.5 block">
+                  {t("Question Text (Nepali)", "प्रश्न पाठ (नेपाली)")}
                 </label>
                 <textarea
+                  id="question-text-ne"
+                  name="questionTextHi"
+                  maxLength={1000}
                   rows={2}
                   value={questionTextHi}
                   onChange={(e) => setQuestionTextHi(e.target.value)}
-                  placeholder="e.g. किस महाद्वीप को अंध महाद्वीप कहा जाता है?"
+                  placeholder="e.g. नेपालको सबैभन्दा लामो नदी कुन हो?"
                   className="w-full rounded-[10px] border border-[#E2E8F0] p-2.5 text-xs sm:text-sm text-[#0F2A5C] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
                 />
               </div>
@@ -918,7 +1196,7 @@ function CreateQuizContent() {
               {/* 4 Options */}
               <div className="space-y-3">
                 <label className="text-xs font-semibold text-[#0F2A5C] block">
-                  {t("Options & Correct Answer (Select the radio of correct option) *", "विकल्प और सही उत्तर (सही विकल्प का रेडियो चुनें) *")}
+                  {t("Options & Correct Answer (Select the radio of correct option) *", "विकल्प र सही उत्तर (सही विकल्प छान्नुहोस्) *")}
                 </label>
 
                 {options.map((opt, optIdx) => (
@@ -927,14 +1205,20 @@ function CreateQuizContent() {
                     className="flex items-center gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3"
                   >
                     <input
+                      id={`option-correct-${optIdx}`}
                       type="radio"
                       name="correctAnswer"
                       checked={correctIndex === optIdx}
                       onChange={() => setCorrectIndex(optIdx)}
+                      aria-label={`Mark option ${optIdx + 1} as correct`}
                       className="h-4 w-4 text-[#2563EB] focus:ring-[#2563EB]"
                     />
                     <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <Input
+                        id={`option-${optIdx}-en`}
+                        name={`optionEn${optIdx}`}
+                        required
+                        maxLength={300}
                         placeholder={`Option ${optIdx + 1} (English) *`}
                         value={opt.textEn}
                         onChange={(e) => {
@@ -948,7 +1232,10 @@ function CreateQuizContent() {
                         className="h-9 text-xs"
                       />
                       <Input
-                        placeholder={`Option ${optIdx + 1} (Hindi)`}
+                        id={`option-${optIdx}-ne`}
+                        name={`optionHi${optIdx}`}
+                        maxLength={300}
+                        placeholder={`Option ${optIdx + 1} (Nepali)`}
                         value={opt.textHi}
                         onChange={(e) => {
                           const val = e.target.value;

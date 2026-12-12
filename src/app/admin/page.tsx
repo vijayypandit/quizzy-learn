@@ -22,6 +22,7 @@ import {
   FileJson,
   Printer,
   MessageSquare,
+  FileSpreadsheet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -385,6 +386,12 @@ function AdminContent() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Link href="/create-quiz">
+            <Button size="sm" variant="primary" className="h-8 text-xs">
+              <FileSpreadsheet className="h-3.5 w-3.5 mr-1.5" />
+              Create / Upload Quiz
+            </Button>
+          </Link>
           <Button size="sm" variant="outline" className="h-8 text-xs" onClick={handleExportAdminCsv}>
             <Download className="h-3.5 w-3.5 mr-1" />
             Export CSV
